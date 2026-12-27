@@ -136,7 +136,9 @@ A technical talk exploring three real-world engineering challenges encountered d
 
 ## Technical Documentation
 
-Additional technical documentation is available in the [docs directory](docs/).
+- [Technical documentation](docs/)
+- [V1 overview (historical)](docs/V1_OVERVIEW.md)
+- [V1 manual checklist](docs/V1_CHECKLIST.md)
 
 ## Project Status
 
