@@ -111,10 +111,8 @@ The archive has also led to the development of separate experimental tools for i
 
 These projects are maintained in independent repositories and are not presented as built-in production features of VS-Archive.
 
-- **Transcription Review Agent** – Multi-model transcription comparison, discrepancy identification, evidence-based review, and human adjudication.
-- **People Identification Agent** – Historical person identification, mention extraction, and identity resolution.
-
-Explore the related repositories on my [GitHub profile](https://github.com/Yael-Shi).
+- **[Transcription Review Agent](https://github.com/Yael-Shi/vs-archive-transcription-review-agent)** – Multi-model transcription comparison, discrepancy identification, evidence-based review, and human adjudication.
+- **[People Identification Agent](https://github.com/Yael-Shi/vs-archive-people-agent)** – Historical person identification, mention extraction, and identity resolution.
 
 ## Talks & Presentations
 
