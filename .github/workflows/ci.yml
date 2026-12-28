@@ -40,6 +40,8 @@ jobs:
       DB_HOST: "127.0.0.1"
       DB_PORT: "5432"
 
+      # Test-only bucket name; no production AWS credentials.
+      UPLOADS_BUCKET_NAME: "test-bucket"
       AWS_EC2_METADATA_DISABLED: "true"
 
     steps:
