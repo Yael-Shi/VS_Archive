@@ -96,6 +96,9 @@
       <div class="field">
         <label for="author_person_id">אדם מקושר</label>
         <select id="author_person_id" name="person_id">
+          <button type="button">
+            <selectedcontent></selectedcontent>
+          </button>
           <option value=""{% if not author.person_id %} selected{% endif %}>אין קישור לאדם</option>
           {% for person in person_choices %}
             <option value="{{ person.id }}"{% if author.person_id == person.id %} selected{% endif %}>

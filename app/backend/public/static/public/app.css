@@ -659,6 +659,73 @@ label {
   overflow-wrap: anywhere;
 }
 
+/* Author edit person link: customizable native select, with classic fallback. */
+@supports (appearance: base-select) {
+  #author_person_id,
+  #author_person_id::picker(select) {
+    appearance: base-select;
+  }
+
+  #author_person_id {
+    min-inline-size: 0;
+  }
+
+  #author_person_id > button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  #author_person_id selectedcontent {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  #author_person_id::picker-icon {
+    flex: none;
+    color: var(--accent-muted);
+  }
+
+  #author_person_id:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  #author_person_id::picker(select) {
+    box-sizing: border-box;
+    inline-size: anchor-size(width);
+    max-inline-size: anchor-size(width);
+    max-block-size: min(20rem, 60vh);
+    margin-block-start: var(--space-1);
+    overflow: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--card-input);
+    color: var(--text);
+  }
+
+  #author_person_id option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  #author_person_id option:checked {
+    background: var(--accent-soft);
+  }
+}
+
 .selected-files-summary {
   margin-top: var(--space-2);
   font-weight: 600;

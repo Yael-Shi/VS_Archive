@@ -7,7 +7,9 @@ from importlib import import_module
 
 from django.contrib.auth.models import Group, User
 from django.db.models.deletion import SET_NULL
-from django.test import TestCase
+from pathlib import Path
+
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from documents.models import ArchiveItem, Author, Person, PersonAlias
@@ -137,7 +139,10 @@ class AuthorPersonLinkStaffEditTests(TestCase):
         self.assertContains(resp, f'value="{person.id}"')
         self.assertContains(resp, f"מזהה {person.id}")
         self.assertContains(resp, "Ada Lovelace (Ada L.)")
+        self.assertContains(resp, '<select id="author_person_id" name="person_id">')
+        self.assertContains(resp, "<selectedcontent></selectedcontent>")
         self.assertNotContains(resp, 'name="new_person_name"')
+        self.assertNotContains(resp, 'type="radio"')
 
         link = self.client.post(
             self.url,
@@ -302,6 +307,30 @@ class AuthorPersonLinkStaffEditTests(TestCase):
         self.assertEqual(forbidden.status_code, 403)
         self.author.refresh_from_db()
         self.assertIsNone(self.author.person_id)
+
+
+class AuthorPersonSelectCssTests(SimpleTestCase):
+    def test_person_select_css_scopes_customizable_picker_to_this_control(self):
+        css = (
+            Path(__file__).resolve().parents[1]
+            / "public"
+            / "static"
+            / "public"
+            / "app.css"
+        ).read_text(encoding="utf-8")
+        start = css.index(
+            "/* Author edit person link: customizable native select, with classic fallback. */"
+        )
+        end = css.index(".selected-files-summary {")
+        select_css = css[start:end]
+        self.assertIn("@supports (appearance: base-select)", select_css)
+        self.assertIn("#author_person_id::picker(select)", select_css)
+        self.assertIn("appearance: base-select;", select_css)
+        self.assertIn("inline-size: anchor-size(width);", select_css)
+        self.assertIn("max-inline-size: anchor-size(width);", select_css)
+        self.assertIn("overflow-wrap: anywhere;", select_css)
+        self.assertIn("white-space: normal;", select_css)
+        self.assertNotIn("select::picker(select)", select_css)
 
 
 class AuthorPersonLinkPublicPresentationTests(TestCase):
