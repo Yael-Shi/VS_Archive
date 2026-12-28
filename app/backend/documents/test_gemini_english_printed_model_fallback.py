@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
+from typing import Sequence, TypedDict
 from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase, TestCase
@@ -23,6 +24,7 @@ from documents.models import (
 from documents.services.archive_items import create_ocr_document
 from documents.services.gemini_engine import (
     GEMINI_OCR_PAGE_MAX_PROVIDER_CALLS,
+    GeminiTranscriptionContract,
     gemini_transcription_contract,
 )
 from documents.services.gemini_models import (
@@ -85,6 +87,24 @@ _LATIN_PRINTED_LANGUAGES = (
     Document.Language.ENGLISH,
     Document.Language.FRENCH,
 )
+
+
+class _GeminiAttemptIdentitySharedKwargs(TypedDict):
+    pages: Sequence[PageImage]
+    language_hint: str | None
+    text_input_type: str | None
+    handwriting_type: str | None
+    engine_key: str
+    prompt_variant: str
+    contract: GeminiTranscriptionContract
+    min_text_length: int
+    double_pass: bool
+    consistency_min_ratio: float
+    temperature: float
+    top_k: int
+    top_p: float
+    max_output_tokens: int | None
+    max_output_tokens_hard_cap: int
 
 
 def _run_claimed_page(
@@ -576,7 +596,7 @@ class EnglishPrintedCheckpointIdentityTests(TestCase):
             language_hint=language,
             temperature=0.2,
         )
-        shared = {
+        shared: _GeminiAttemptIdentitySharedKwargs = {
             "pages": pages,
             "language_hint": language,
             "text_input_type": Document.TextInputType.PRINTED,
