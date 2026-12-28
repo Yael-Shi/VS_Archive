@@ -301,7 +301,9 @@ class RegistryDashSearchTests(TestCase):
         alias_hit = _index(self.client, q="כינוי-ישן")
         entity.refresh_from_db()
 
-        self.assertEqual([row.entity_id for row in hyphen.context["registry_rows"]], [entity.id])
+        self.assertEqual(
+            [row.entity_id for row in hyphen.context["registry_rows"]], [entity.id]
+        )
         self.assertEqual(hyphen.context["registry_rows"][0].name, "עיתון-היום")
         self.assertEqual(
             [row.entity_id for row in long_dash.context["registry_rows"]],
@@ -311,7 +313,9 @@ class RegistryDashSearchTests(TestCase):
             [row.entity_id for row in alias_hit.context["registry_rows"]],
             [entity.id],
         )
-        self.assertEqual(alias_hit.context["registry_rows"][0].matched_alias, "כינוי-ישן")
+        self.assertEqual(
+            alias_hit.context["registry_rows"][0].matched_alias, "כינוי-ישן"
+        )
         self.assertEqual(entity.canonical_name, stored)
         self.assertEqual(
             list(staff_entity_index_queryset(search_query="עיתון-היום")),
@@ -323,9 +327,7 @@ class RegistryDashSearchTests(TestCase):
         )
 
     def test_folded_alias_ranks_stay_exact_then_prefix_then_contains(self):
-        exact = _entity(
-            canonical_name="מדויק", display_name="מדויק", entity_subtype=""
-        )
+        exact = _entity(canonical_name="מדויק", display_name="מדויק", entity_subtype="")
         _alias(exact, "לא קשור בכלל", NonPersonEntityAlias.Kind.LANGUAGE_VARIANT)
         _alias(exact, "אות\u2013חיפוש", NonPersonEntityAlias.Kind.SPELLING_VARIANT)
         _alias(

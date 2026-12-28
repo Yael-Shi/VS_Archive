@@ -108,6 +108,7 @@ _SUBTYPE_LABELS = {
     NonPersonEntity.EntitySubtype.ZIONIST_FEDERATION_OR_BODY: "פדרציה או גוף ציוני",
 }
 
+
 @dataclass(frozen=True)
 class PublicMentionedObjectLink:
     """One deduped public link. No occurrence internals."""

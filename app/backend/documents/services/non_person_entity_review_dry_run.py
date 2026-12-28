@@ -458,7 +458,9 @@ def _load_state(plans: tuple[CandidatePlan, ...]) -> _LoadedState:
     }
     corrections = {
         row.decision_id: row
-        for row in NonPersonEntityCorrection.objects.filter(decision_id__in=decision_ids)
+        for row in NonPersonEntityCorrection.objects.filter(
+            decision_id__in=decision_ids
+        )
     }
     return _LoadedState(
         decisions=decisions,

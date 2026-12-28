@@ -80,9 +80,7 @@ _PUBLIC_NAME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 _KIND_TO_GROUP = {
-    kind: group_label
-    for group_label, kinds in _PUBLIC_NAME_GROUPS
-    for kind in kinds
+    kind: group_label for group_label, kinds in _PUBLIC_NAME_GROUPS for kind in kinds
 }
 
 _KIND_ORDER = {

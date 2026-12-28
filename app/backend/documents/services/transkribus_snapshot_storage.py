@@ -743,9 +743,7 @@ def store_transkribus_transcript_snapshot(
         raise TranskribusSnapshotStorageValidationError(str(exc)) from exc
 
     normalized_pages = [
-        page.page_index
-        for page in parsed.pages
-        if page.polygons_normalized_into_bounds
+        page.page_index for page in parsed.pages if page.polygons_normalized_into_bounds
     ]
     if normalized_pages:
         logger.info(

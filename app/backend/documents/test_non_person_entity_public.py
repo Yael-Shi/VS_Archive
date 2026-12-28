@@ -250,7 +250,9 @@ class MentionedObjectSectionTests(TestCase):
     def test_same_display_name_stays_two_links_in_id_order(self):
         body = "אלפא ואז ביתא"
         item = _manual("same label", body)
-        first = _entity(canonical_name="קאנוני א", display_name="שם זהה", entity_subtype="")
+        first = _entity(
+            canonical_name="קאנוני א", display_name="שם זהה", entity_subtype=""
+        )
         second = _entity(
             canonical_name="קאנוני ב", display_name="שם זהה", entity_subtype=""
         )
@@ -366,7 +368,10 @@ class MentionedObjectSectionTests(TestCase):
             ArchiveItemPerson.objects.create(archive_item=item, person=person)
 
         self.assertEqual(
-            [link.name for link in person_links_for_item(item, hebrew_display_order=True)],
+            [
+                link.name
+                for link in person_links_for_item(item, hebrew_display_order=True)
+            ],
             ["(אבא)", final_letter.name, regular.name, "תמר, ד״ר", "Zebra"],
         )
         self.assertLess(final_letter.id, regular.id)
@@ -401,7 +406,9 @@ class MentionedObjectSectionTests(TestCase):
         self.assertContains(detail, "בית־ספר")
         self.assertNotContains(detail, "שם\u2013נוסף")
         self.assertEqual(entity.canonical_name, stored)
-        self.assertEqual(entity.aliases.get(kind="LANGUAGE_VARIANT").name, "שם\u2013נוסף")
+        self.assertEqual(
+            entity.aliases.get(kind="LANGUAGE_VARIANT").name, "שם\u2013נוסף"
+        )
         self.assertEqual(public_non_person_aliases(entity), ("בית־ספר", "שם-נוסף"))
 
     def test_aliases_that_differ_only_by_dash_show_once(self):

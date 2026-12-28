@@ -54,14 +54,25 @@ _FUAD = "הפקולטה לרפואה קאסר אל־עיני, אוניברסיט
 _FACULTY = "הפקולטה לרפואה קסר אל־עיני"
 
 
-def _decision(operation, *, entity, source=None, candidate_id=None, opcode=None, final=None, merge=None):
+def _decision(
+    operation,
+    *,
+    entity,
+    source=None,
+    candidate_id=None,
+    opcode=None,
+    final=None,
+    merge=None,
+):
     return ReviewedNonPersonEntityDecision.objects.create(
         source=source or operation["source"],
         candidate_id=candidate_id or operation["candidate_id"],
         workbook_sha256="a" * 64,
         decision=opcode or operation["expected_decision"],
         review_status=ReviewedNonPersonEntityDecision.ReviewStatus.CLOSED,
-        final_canonical=operation["expected_final_canonical"] if final is None else final,
+        final_canonical=operation["expected_final_canonical"]
+        if final is None
+        else final,
         display_name="",
         merge_target_candidate_id=(
             operation["expected_merge_target_candidate_id"] if merge is None else merge
@@ -259,11 +270,17 @@ class ManifestTests(TestCase):
         )
         daker = ReviewedNonPersonEntityDecision.objects.get(candidate_id="EC0521")
         self.assertEqual(daker.result_entity_id, created["EC0520"].pk)
-        self.assertEqual(effective_entity_for_decision(daker).canonical_name, "דאקר (קהיר)")
+        self.assertEqual(
+            effective_entity_for_decision(daker).canonical_name, "דאקר (קהיר)"
+        )
         self.assertEqual(effective_entity_for_decision(daker).entity_subtype, "")
         self.assertEqual(NonPersonEntityCorrection.objects.count(), 11)
         self.assertEqual(
-            set(NonPersonEntityCorrection.objects.values_list("manifest_sha256", flat=True)),
+            set(
+                NonPersonEntityCorrection.objects.values_list(
+                    "manifest_sha256", flat=True
+                )
+            ),
             {manifest_sha256()},
         )
         self.assertEqual(
@@ -301,7 +318,9 @@ class ManifestTests(TestCase):
                 apply_non_person_entity_corrections(confirm=CONFIRM_TOKEN)
         created["EC0019"].refresh_from_db()
         self.assertEqual(created["EC0019"].canonical_name, before)
-        self.assertFalse(NonPersonEntity.objects.filter(canonical_name=_SCHOOL).exists())
+        self.assertFalse(
+            NonPersonEntity.objects.filter(canonical_name=_SCHOOL).exists()
+        )
         self.assertEqual(NonPersonEntityCorrection.objects.count(), 0)
 
     def test_partial_correction_does_not_continue(self):
@@ -335,7 +354,9 @@ class ManifestTests(TestCase):
         assessment = dry_run_non_person_entity_corrections()
 
         self.assertEqual(assessment.status, "blocked")
-        self.assertTrue(any("name collision EC0251" in reason for reason in assessment.reasons))
+        self.assertTrue(
+            any("name collision EC0251" in reason for reason in assessment.reasons)
+        )
         with self.assertRaises(CorrectionApplyError):
             apply_non_person_entity_corrections(confirm=CONFIRM_TOKEN)
 
@@ -357,7 +378,10 @@ class ManifestTests(TestCase):
         self.assertEqual(assessment.status, "blocked")
         self.assertNotEqual(assessment.status, "already_applied")
         self.assertTrue(
-            any("final_canonical mismatch EC0019" in reason for reason in assessment.reasons)
+            any(
+                "final_canonical mismatch EC0019" in reason
+                for reason in assessment.reasons
+            )
         )
         decision.result_entity.refresh_from_db()
         self.assertEqual(decision.result_entity.canonical_name, "פרידה (קהיר)")
@@ -377,13 +401,19 @@ class ResolutionAndIndexTests(TestCase):
         )
         self.assertNotIn(
             duplicate.pk,
-            set(staff_entity_index_queryset(search_query=_FUAD).values_list("pk", flat=True)),
+            set(
+                staff_entity_index_queryset(search_query=_FUAD).values_list(
+                    "pk", flat=True
+                )
+            ),
         )
         self.assertEqual(
             list(registry_index_queryset(_FUAD).values_list("pk", flat=True)),
             [survivor.pk],
         )
-        public_url = reverse("archive-non-person-detail", kwargs={"entity_id": duplicate.pk})
+        public_url = reverse(
+            "archive-non-person-detail", kwargs={"entity_id": duplicate.pk}
+        )
         response = self.client.get(public_url)
         self.assertRedirects(
             response,
@@ -434,14 +464,14 @@ class ResolutionAndIndexTests(TestCase):
         self.assertEqual(faculty_ids, {self.created["EC0225"].pk})
 
     def test_correction_row_cannot_be_updated(self):
-        row = NonPersonEntityCorrection.objects.get(
-            decision__candidate_id="EC0251"
-        )
+        row = NonPersonEntityCorrection.objects.get(decision__candidate_id="EC0251")
         row.canonical_name = "אחר"
         with self.assertRaises(ValidationError):
             row.save()
         with self.assertRaises(ValidationError):
-            NonPersonEntityCorrection.objects.filter(pk=row.pk).update(canonical_name="אחר")
+            NonPersonEntityCorrection.objects.filter(pk=row.pk).update(
+                canonical_name="אחר"
+            )
         with self.assertRaises(ValidationError):
             row.delete()
         row.refresh_from_db()
@@ -450,7 +480,9 @@ class ResolutionAndIndexTests(TestCase):
 
 class HistoricalDriftTests(TestCase):
     def test_exact_recorded_metadata_is_not_drift(self):
-        entity, decision = _materialize_approve(classify_preflight(_preflight()), "EC0100")
+        entity, decision = _materialize_approve(
+            classify_preflight(_preflight()), "EC0100"
+        )
         entity.canonical_name = "שם מתוקן"
         entity.save(update_fields=["canonical_name", "updated_at"])
         drifted = classify_preflight(_preflight())
@@ -469,7 +501,9 @@ class HistoricalDriftTests(TestCase):
         self.assertEqual(_candidate(matched, "EC0100").state, STATE_ALREADY_APPLIED)
 
     def test_unrelated_type_change_stays_drift(self):
-        entity, decision = _materialize_approve(classify_preflight(_preflight()), "EC0100")
+        entity, decision = _materialize_approve(
+            classify_preflight(_preflight()), "EC0100"
+        )
         entity.canonical_name = "שם מתוקן"
         entity.entity_type = NonPersonEntity.EntityType.ORGANIZATION
         entity.save(update_fields=["canonical_name", "entity_type", "updated_at"])
@@ -490,7 +524,9 @@ class HistoricalDriftTests(TestCase):
         self.assertIn("result_entity field mismatch: entity_type", candidate.reasons)
 
     def test_correction_for_a_different_entity_does_not_suppress_drift(self):
-        entity, decision = _materialize_approve(classify_preflight(_preflight()), "EC0100")
+        entity, decision = _materialize_approve(
+            classify_preflight(_preflight()), "EC0100"
+        )
         entity.canonical_name = "שם מתוקן"
         entity.save(update_fields=["canonical_name", "updated_at"])
         other = NonPersonEntity.objects.create(
@@ -514,7 +550,9 @@ class HistoricalDriftTests(TestCase):
         self.assertEqual(_candidate(result, "EC0100").state, STATE_DRIFT)
 
     def test_decision_column_change_stays_drift(self):
-        entity, decision = _materialize_approve(classify_preflight(_preflight()), "EC0100")
+        entity, decision = _materialize_approve(
+            classify_preflight(_preflight()), "EC0100"
+        )
         NonPersonEntityCorrection.objects.create(
             decision=decision,
             effective_entity=entity,
@@ -541,7 +579,9 @@ class ContractDryRunAfterManifestTests(TestCase):
         preflight = _preflight(texts=bodies)
         first = classify_preflight(preflight)
         merged_entity, _target = _materialize_approve(first, "EC0006")
-        _decision_from_plan(_candidate(first, "EC2000").plan, result_entity=merged_entity)
+        _decision_from_plan(
+            _candidate(first, "EC2000").plan, result_entity=merged_entity
+        )
         split_entities = {
             candidate_id: _materialize_approve(first, candidate_id)[0]
             for candidate_id in ("EC0802", "EC0803")
@@ -567,7 +607,9 @@ class ContractDryRunAfterManifestTests(TestCase):
     def test_retirement_and_extra_alias_do_not_hide_or_invent_drift(self):
         _build_historical_registry()
         apply_non_person_entity_corrections(confirm=CONFIRM_TOKEN)
-        entity, decision = _materialize_approve(classify_preflight(_preflight()), "EC0100")
+        entity, decision = _materialize_approve(
+            classify_preflight(_preflight()), "EC0100"
+        )
         survivor = NonPersonEntity.objects.get(canonical_name=_FACULTY)
         NonPersonEntityCorrection.objects.create(
             decision=decision,

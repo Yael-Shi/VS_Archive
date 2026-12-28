@@ -63,9 +63,7 @@ class Command(BaseCommand):
         self.stdout.write(f"source_binding_id={plan.source_binding_id}")
         self.stdout.write(f"hebrew_binding_id={plan.hebrew_binding_id}")
         self.stdout.write(f"source_revision={plan.source_revision}")
-        self.stdout.write(
-            f"based_on_source_revision={plan.based_on_source_revision}"
-        )
+        self.stdout.write(f"based_on_source_revision={plan.based_on_source_revision}")
         self.stdout.write(f"bound_source_revision={plan.bound_source_revision}")
         self.stdout.write(
             f"source_verification_status={plan.source_verification_status}"
@@ -79,12 +77,8 @@ class Command(BaseCommand):
         self.stdout.write(f"canonical_text_chars={plan.canonical_text_chars}")
         self.stdout.write(f"geometry_capability={plan.geometry_capability}")
         self.stdout.write(f"hover_eligible={plan.hover_eligible}")
-        self.stdout.write(
-            f"paragraph_mapping_id={plan.paragraph_mapping_id}"
-        )
-        self.stdout.write(
-            f"replacement_snapshot_id={plan.replacement_snapshot_id}"
-        )
+        self.stdout.write(f"paragraph_mapping_id={plan.paragraph_mapping_id}")
+        self.stdout.write(f"replacement_snapshot_id={plan.replacement_snapshot_id}")
         for warning in plan.normalized_polygon_warnings:
             self.stdout.write(f"normalization={warning}")
 
@@ -110,9 +104,7 @@ class Command(BaseCommand):
             raise CommandError(f"{exc.code}: {exc}") from None
 
         self.stdout.write(f"apply_outcome={result.outcome}")
-        self.stdout.write(
-            f"replacement_snapshot_id={result.replacement_snapshot_id}"
-        )
+        self.stdout.write(f"replacement_snapshot_id={result.replacement_snapshot_id}")
         self.stdout.write(f"source_revision={result.source_revision}")
         self.stdout.write(
             f"source_verification_status={result.source_verification_status}"

@@ -147,11 +147,15 @@ def staff_entity_index_queryset(
     only when the value is a known choice.
     """
 
-    entities = exclude_retired_entities(NonPersonEntity.objects).annotate(
-        public_sort_name=_public_sort_name(),
-        alias_count=Count("aliases", distinct=True),
-        stored_occurrence_count=Count("archive_item_occurrences", distinct=True),
-    ).order_by("public_sort_name", "pk")
+    entities = (
+        exclude_retired_entities(NonPersonEntity.objects)
+        .annotate(
+            public_sort_name=_public_sort_name(),
+            alias_count=Count("aliases", distinct=True),
+            stored_occurrence_count=Count("archive_item_occurrences", distinct=True),
+        )
+        .order_by("public_sort_name", "pk")
+    )
     cleaned = (search_query or "").strip()
     if cleaned:
         alias_match = Exists(

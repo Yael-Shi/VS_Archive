@@ -359,9 +359,7 @@ def parse_page_xml_for_snapshot(
             and not parsed_baseline.degenerate
         )
 
-        stored_polygon = (
-            parsed_coords.points if not parsed_coords.malformed else ()
-        )
+        stored_polygon = parsed_coords.points if not parsed_coords.malformed else ()
         coords_in_bounds = True
         if coords_structurally_valid and parsed_coords.points:
             normalization = normalize_polygon_points_for_snapshot(
@@ -388,9 +386,7 @@ def parse_page_xml_for_snapshot(
                     f"max_excursion_px="
                     f"{_format_excursion_px(normalization.max_excursion_px)}"
                 )
-            elif (
-                normalization.rejection == PolygonNormalizationRejection.EXCURSION
-            ):
+            elif normalization.rejection == PolygonNormalizationRejection.EXCURSION:
                 polygons_rejected_coordinate_excursion += 1
 
         coords_valid = coords_structurally_valid and coords_in_bounds
@@ -413,9 +409,7 @@ def parse_page_xml_for_snapshot(
             char_end = canonical_cursor
 
         bbox = (
-            _bounding_box(stored_polygon)
-            if coords_valid and stored_polygon
-            else None
+            _bounding_box(stored_polygon) if coords_valid and stored_polygon else None
         )
 
         parsed_lines.append(
@@ -516,9 +510,7 @@ def parse_page_xml_for_snapshot(
         polygons_outside_page_bounds=polygons_outside_page_bounds,
         negative_or_outside_coordinates=negative_or_outside_coordinates,
         polygons_normalized_into_bounds=polygons_normalized_into_bounds,
-        polygons_rejected_coordinate_excursion=(
-            polygons_rejected_coordinate_excursion
-        ),
+        polygons_rejected_coordinate_excursion=(polygons_rejected_coordinate_excursion),
     )
 
 

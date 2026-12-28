@@ -136,11 +136,15 @@ def create_topic(
     )
 
     def mutate() -> AcademicIndexWrite:
-        existing = AcademicTopic.objects.select_for_update().filter(stable_key=key).first()
+        existing = (
+            AcademicTopic.objects.select_for_update().filter(stable_key=key).first()
+        )
         if existing is not None:
             if existing.preferred_label != label or existing.scope_note != note:
                 raise ValidationError(
-                    {"stable_key": "This stable key already identifies a different topic."}
+                    {
+                        "stable_key": "This stable key already identifies a different topic."
+                    }
                 )
             if existing.is_public_candidate != is_public_candidate:
                 raise ValidationError(
@@ -186,7 +190,9 @@ def create_topic(
                         )
                     }
                 )
-            before = None if existing.pk and not operation_key else _topic_state(existing)
+            before = (
+                None if existing.pk and not operation_key else _topic_state(existing)
+            )
         event = _append_event(
             action=action,
             target_kind=AcademicIndexDecisionEvent.TargetKind.TOPIC,
@@ -239,14 +245,18 @@ def set_topic_public_candidate(
         if is_public_candidate:
             _require_approval_action(action)
         elif action != AcademicIndexDecisionEvent.Action.RETRACT:
-            raise ValidationError({"action": "Clearing a topic candidate requires RETRACT."})
+            raise ValidationError(
+                {"action": "Clearing a topic candidate requires RETRACT."}
+            )
         before = _topic_state(locked)
         if not already:
             locked.is_public_candidate = is_public_candidate
             locked.save()
         elif not operation_key:
             return AcademicIndexWrite(
-                event=_latest_event(AcademicIndexDecisionEvent.TargetKind.TOPIC, locked.pk),
+                event=_latest_event(
+                    AcademicIndexDecisionEvent.TargetKind.TOPIC, locked.pk
+                ),
                 created=False,
             )
         event = _append_event(
@@ -304,7 +314,9 @@ def add_alternate_label(
         existing = AcademicTopicLabel.objects.filter(topic=topic, label=text).first()
         if existing is not None and existing.language != language_code:
             raise ValidationError(
-                {"language": "This alternate label is already stored in another language."}
+                {
+                    "language": "This alternate label is already stored in another language."
+                }
             )
         if existing is not None and not operation_key:
             return AcademicIndexWrite(
@@ -315,7 +327,9 @@ def add_alternate_label(
                 created=False,
             )
         if existing is None:
-            existing = AcademicTopicLabel(topic=topic, label=text, language=language_code)
+            existing = AcademicTopicLabel(
+                topic=topic, label=text, language=language_code
+            )
             existing.save()
         event = _append_event(
             action=action,
@@ -381,7 +395,8 @@ def approve_broader_relation(
             broader=broader,
         ).first()
         already = (
-            existing is not None and existing.status == AcademicTopicRelation.Status.APPROVED
+            existing is not None
+            and existing.status == AcademicTopicRelation.Status.APPROVED
         )
         if already and not operation_key:
             return AcademicIndexWrite(
@@ -477,7 +492,8 @@ def approve_related_relation(
             topic_high=high,
         ).first()
         already = (
-            existing is not None and existing.status == AcademicTopicRelation.Status.APPROVED
+            existing is not None
+            and existing.status == AcademicTopicRelation.Status.APPROVED
         )
         if already and not operation_key:
             return AcademicIndexWrite(
@@ -717,7 +733,9 @@ def retract_item_topic(
     )
 
     def mutate() -> AcademicIndexWrite:
-        row = ArchiveItemTopicAssociation.objects.select_for_update().get(pk=association.pk)
+        row = ArchiveItemTopicAssociation.objects.select_for_update().get(
+            pk=association.pk
+        )
         already = row.status == ArchiveItemTopicAssociation.Status.RETRACTED
         if already and not operation_key:
             return AcademicIndexWrite(
@@ -762,7 +780,11 @@ def _require_approval_action(action: str) -> None:
 
 
 def _lock_all_topics() -> None:
-    list(AcademicTopic.objects.select_for_update().order_by("pk").values_list("pk", flat=True))
+    list(
+        AcademicTopic.objects.select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
 
 
 def _approved_parent_map() -> dict[int, set[int]]:
@@ -897,7 +919,9 @@ def _decision_request(operation: str, **fields) -> dict:
     return request
 
 
-def _relation_endpoint_request(operation: str, relation: AcademicTopicRelation, **fields) -> dict:
+def _relation_endpoint_request(
+    operation: str, relation: AcademicTopicRelation, **fields
+) -> dict:
     """Natural key of one edge. Related order is the stored low/high pair."""
 
     return _decision_request(
@@ -946,11 +970,13 @@ def _append_event(
         batch_id=_decision_request("batch", batch_id=batch_id)["batch_id"],
         actor=actor,
         evidence_kind=evidence_kind,
-        evidence_note=_decision_request("note", evidence_note=evidence_note)["evidence_note"],
-        reason=_decision_request("reason", reason=reason)["reason"],
-        specification_sha256=_decision_request("sha", specification_sha256=specification_sha256)[
-            "specification_sha256"
+        evidence_note=_decision_request("note", evidence_note=evidence_note)[
+            "evidence_note"
         ],
+        reason=_decision_request("reason", reason=reason)["reason"],
+        specification_sha256=_decision_request(
+            "sha", specification_sha256=specification_sha256
+        )["specification_sha256"],
         operation_key=operation_key,
         snapshot={
             "target_kind": target_kind,
@@ -984,7 +1010,11 @@ def _matching_operation(
     )
     if existing is None:
         return None
-    stored = existing.snapshot.get("request") if isinstance(existing.snapshot, dict) else None
+    stored = (
+        existing.snapshot.get("request")
+        if isinstance(existing.snapshot, dict)
+        else None
+    )
     if stored != request:
         raise ValidationError(_OPERATION_KEY_CONFLICT)
     return existing
@@ -999,12 +1029,18 @@ def _resolve_operation_key_integrity(
 
     if not operation_key:
         raise exc
-    existing = AcademicIndexDecisionEvent.objects.filter(operation_key=operation_key).first()
+    existing = AcademicIndexDecisionEvent.objects.filter(
+        operation_key=operation_key
+    ).first()
     if existing is None:
         if _OPERATION_KEY_CONSTRAINT in _integrity_text(exc):
             raise ValidationError(_OPERATION_KEY_CONFLICT) from exc
         raise exc
-    stored = existing.snapshot.get("request") if isinstance(existing.snapshot, dict) else None
+    stored = (
+        existing.snapshot.get("request")
+        if isinstance(existing.snapshot, dict)
+        else None
+    )
     if stored == request:
         return AcademicIndexWrite(event=existing, created=False)
     raise ValidationError(_OPERATION_KEY_CONFLICT) from exc
@@ -1018,7 +1054,9 @@ def _integrity_text(exc: IntegrityError) -> str:
     return " ".join(parts)
 
 
-def _latest_event(target_kind: str, target_id: int) -> AcademicIndexDecisionEvent | None:
+def _latest_event(
+    target_kind: str, target_id: int
+) -> AcademicIndexDecisionEvent | None:
     return (
         AcademicIndexDecisionEvent.objects.filter(
             target_kind=target_kind,

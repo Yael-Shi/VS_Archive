@@ -79,7 +79,9 @@ class AcademicIndexTopicTests(TestCase):
         self.assertEqual(AcademicTopicLabel.objects.filter(label="משותף").count(), 2)
         again = academic_index.add_alternate_label(left, "משותף")
         self.assertFalse(again.created)
-        self.assertEqual(AcademicTopicLabel.objects.filter(topic=left, label="משותף").count(), 1)
+        self.assertEqual(
+            AcademicTopicLabel.objects.filter(topic=left, label="משותף").count(), 1
+        )
         self.assertEqual(AcademicTopic.objects.count(), 2)
 
     def test_direct_state_save_is_rejected(self):
@@ -94,8 +96,12 @@ class AcademicIndexHierarchyTests(TestCase):
         child = _topic("P-C")
         academic_index.approve_broader_relation(child, parent_a)
         academic_index.approve_broader_relation(child, parent_b)
-        self.assertEqual(academic_index.approved_ancestor_ids(child.pk), {parent_a.pk, parent_b.pk})
-        self.assertEqual(academic_index.approved_descendant_ids(parent_a.pk), {child.pk})
+        self.assertEqual(
+            academic_index.approved_ancestor_ids(child.pk), {parent_a.pk, parent_b.pk}
+        )
+        self.assertEqual(
+            academic_index.approved_descendant_ids(parent_a.pk), {child.pk}
+        )
 
     def test_self_parent_is_rejected(self):
         topic = _topic("SELF")
@@ -157,7 +163,9 @@ class AcademicIndexHierarchyTests(TestCase):
         relation = AcademicTopicRelation.objects.get()
         academic_index.retract_relation(relation)
         with self.assertRaises(ValidationError):
-            AcademicTopicRelation.objects.update(status=AcademicTopicRelation.Status.APPROVED)
+            AcademicTopicRelation.objects.update(
+                status=AcademicTopicRelation.Status.APPROVED
+            )
         relation.refresh_from_db()
         self.assertEqual(relation.status, AcademicTopicRelation.Status.RETRACTED)
 
@@ -257,9 +265,10 @@ class AcademicIndexAssociationTests(TestCase):
         with self.assertRaises(ValidationError):
             academic_index.approve_item_topic(item, topic, "ABOUT")
         self.assertFalse(hasattr(ArchiveItemTopicAssociation, "source_text_sha256"))
-        self.assertNotIn("source_text_sha256", {
-            field.name for field in ArchiveItemTopicAssociation._meta.fields
-        })
+        self.assertNotIn(
+            "source_text_sha256",
+            {field.name for field in ArchiveItemTopicAssociation._meta.fields},
+        )
 
     def test_one_approved_pair_retracts_and_reapproves_without_a_second_row(self):
         topic = _topic("AS-ONE")
@@ -294,7 +303,9 @@ class AcademicIndexAssociationTests(TestCase):
         )
         self.assertEqual(ArchiveItemTopicAssociation.objects.count(), 1)
         self.assertEqual(academic_index.direct_approved_item_ids(parent.pk), set())
-        self.assertEqual(academic_index.inherited_approved_item_ids(parent.pk), {item.pk})
+        self.assertEqual(
+            academic_index.inherited_approved_item_ids(parent.pk), {item.pk}
+        )
         self.assertEqual(academic_index.direct_approved_item_ids(child.pk), {item.pk})
 
 
@@ -316,7 +327,9 @@ class AcademicIndexDecisionTests(TestCase):
         with self.assertRaises(ValidationError):
             AcademicIndexDecisionEvent.objects.filter(pk=event.pk).delete()
         with self.assertRaises(ValidationError):
-            AcademicIndexDecisionEvent.objects.filter(pk=event.pk).update(reason="changed")
+            AcademicIndexDecisionEvent.objects.filter(pk=event.pk).update(
+                reason="changed"
+            )
 
     def test_approval_snapshot_identifies_before_and_after(self):
         topic = _topic("EV-SNAP")
@@ -377,7 +390,9 @@ class AcademicIndexDecisionTests(TestCase):
             item, topic, ArchiveItemTopicAssociation.Relevance.SECONDARY
         )
         actions = list(
-            AcademicIndexDecisionEvent.objects.order_by("id").values_list("action", flat=True)
+            AcademicIndexDecisionEvent.objects.order_by("id").values_list(
+                "action", flat=True
+            )
         )
         self.assertEqual(
             actions,
@@ -408,7 +423,9 @@ class AcademicIndexOperationKeyTests(TestCase):
             **kwargs,
         )
         self.assertTrue(first.created)
-        self.assertEqual(first.event.snapshot["request"]["operation"], "approve_item_topic")
+        self.assertEqual(
+            first.event.snapshot["request"]["operation"], "approve_item_topic"
+        )
         self.assertEqual(first.event.snapshot["request"]["archive_item_id"], item.pk)
         second = academic_index.approve_item_topic(
             item,
@@ -605,7 +622,12 @@ class AcademicIndexOperationKeyConcurrencyTests(TransactionTestCase):
         self.assertEqual(errors, [])
         self.assertEqual(len(event_ids), 2)
         self.assertEqual(set(event_ids), {event_ids[0]})
-        self.assertEqual(AcademicIndexDecisionEvent.objects.filter(operation_key="conc-same").count(), 1)
+        self.assertEqual(
+            AcademicIndexDecisionEvent.objects.filter(
+                operation_key="conc-same"
+            ).count(),
+            1,
+        )
         self.assertEqual(AcademicTopicRelation.objects.count(), 1)
 
     def test_concurrent_conflicting_key_keeps_only_the_winning_request(self):
@@ -642,11 +664,18 @@ class AcademicIndexOperationKeyConcurrencyTests(TransactionTestCase):
             thread.join(timeout=30)
         self.assertFalse(any(thread.is_alive() for thread in threads))
         self.assertEqual(sorted(item[0] for item in outcomes), ["conflict", "ok"])
-        self.assertEqual(AcademicIndexDecisionEvent.objects.filter(operation_key="conc-diff").count(), 1)
+        self.assertEqual(
+            AcademicIndexDecisionEvent.objects.filter(
+                operation_key="conc-diff"
+            ).count(),
+            1,
+        )
         self.assertEqual(AcademicTopicRelation.objects.count(), 1)
         event = AcademicIndexDecisionEvent.objects.get(operation_key="conc-diff")
         self.assertIn(event.evidence_note, {"alpha", "beta"})
-        self.assertEqual(event.snapshot["request"]["evidence_note"], event.evidence_note)
+        self.assertEqual(
+            event.snapshot["request"]["evidence_note"], event.evidence_note
+        )
 
 
 class AcademicIndexRegressionTests(TestCase):
@@ -710,10 +739,14 @@ class AcademicIndexRegressionTests(TestCase):
         }
         for model, names in expected.items():
             self.assertEqual({field.name for field in model._meta.fields}, names)
-        occurrence_names = {field.name for field in ArchiveItemEntityOccurrence._meta.fields}
+        occurrence_names = {
+            field.name for field in ArchiveItemEntityOccurrence._meta.fields
+        }
         self.assertIn("source_text_sha256", occurrence_names)
         self.assertIn("entity", occurrence_names)
-        model_names = {model.__name__ for model in apps.get_app_config("documents").get_models()}
+        model_names = {
+            model.__name__ for model in apps.get_app_config("documents").get_models()
+        }
         self.assertNotIn("AcademicIndexIssuer", model_names)
         self.assertNotIn("ArchiveItemIssuer", model_names)
         self.assertIn("AcademicTopic", model_names)
@@ -721,7 +754,9 @@ class AcademicIndexRegressionTests(TestCase):
     def test_migration_is_schema_only_and_adds_no_public_route(self):
         from django.db.migrations.loader import MigrationLoader
 
-        migration = MigrationLoader(connection, ignore_no_migrations=True).get_migration(
+        migration = MigrationLoader(
+            connection, ignore_no_migrations=True
+        ).get_migration(
             "documents",
             "0079_academic_index_foundation",
         )

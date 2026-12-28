@@ -270,9 +270,7 @@ def build_paginated_public_entity_directory(
     ):
         holdings = counts.get(base.entity_id, EMPTY_PUBLIC_HOLDINGS)
         summary = (
-            ENTITY_DIRECTORY_ZERO_COUNT
-            if holdings.total <= 0
-            else holdings.summary
+            ENTITY_DIRECTORY_ZERO_COUNT if holdings.total <= 0 else holdings.summary
         )
         rows.append(
             replace(

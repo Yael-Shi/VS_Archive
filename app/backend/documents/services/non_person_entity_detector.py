@@ -231,12 +231,16 @@ def _load_surface_index() -> dict[str, dict[int, tuple[DetectionReason, ...]]]:
     grouped: dict[str, dict[int, list[DetectionReason]]] = {}
     from documents.services.non_person_entity_correction import exclude_retired_entities
 
-    entities = exclude_retired_entities(NonPersonEntity.objects).prefetch_related(
-        Prefetch(
-            "aliases",
-            queryset=NonPersonEntityAlias.objects.order_by("id"),
+    entities = (
+        exclude_retired_entities(NonPersonEntity.objects)
+        .prefetch_related(
+            Prefetch(
+                "aliases",
+                queryset=NonPersonEntityAlias.objects.order_by("id"),
+            )
         )
-    ).order_by("id")
+        .order_by("id")
+    )
     for entity in entities:
         _add_reason(
             grouped,

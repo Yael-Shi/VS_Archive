@@ -285,9 +285,9 @@ class _Loaded:
 def retired_entity_id_subquery():
     """Entity ids hidden from active name indexes."""
 
-    return NonPersonEntityCorrection.objects.exclude(
-        retired_entity_id=None
-    ).values("retired_entity_id")
+    return NonPersonEntityCorrection.objects.exclude(retired_entity_id=None).values(
+        "retired_entity_id"
+    )
 
 
 def exclude_retired_entities(queryset):
@@ -310,8 +310,9 @@ def redirect_target_for_retired_entity(entity_id: int) -> int | None:
     """Effective entity id when this row was retired. Ambiguous rows do not redirect."""
 
     targets = list(
-        NonPersonEntityCorrection.objects.filter(retired_entity_id=entity_id)
-        .values_list("effective_entity_id", flat=True)[:2]
+        NonPersonEntityCorrection.objects.filter(
+            retired_entity_id=entity_id
+        ).values_list("effective_entity_id", flat=True)[:2]
     )
     return _redirect_target_from_targets(entity_id, targets)
 
@@ -325,9 +326,7 @@ def retirement_redirect_targets() -> dict[int, tuple[int | None, ...]]:
     ).values_list("retired_entity_id", "effective_entity_id")
     for retired_id, effective_id in rows:
         grouped.setdefault(retired_id, []).append(effective_id)
-    return {
-        retired_id: tuple(targets) for retired_id, targets in grouped.items()
-    }
+    return {retired_id: tuple(targets) for retired_id, targets in grouped.items()}
 
 
 def redirect_target_from_targets(
@@ -421,10 +420,7 @@ def _load(*, for_update: bool) -> _Loaded:
     queryset = ReviewedNonPersonEntityDecision.objects.filter(identity)
     if for_update:
         queryset = queryset.select_for_update(of=("self",))
-    decisions = {
-        (row.source, row.candidate_id): row
-        for row in queryset.order_by("pk")
-    }
+    decisions = {(row.source, row.candidate_id): row for row in queryset.order_by("pk")}
     entity_ids = {
         row.result_entity_id
         for row in decisions.values()
@@ -441,7 +437,9 @@ def _load(*, for_update: bool) -> _Loaded:
     if for_update and entity_ids:
         entity_queryset = entity_queryset.select_for_update(of=("self",))
     entities = {row.pk: row for row in entity_queryset.order_by("pk")}
-    aliases: dict[int, list[tuple[str, str]]] = {entity_id: [] for entity_id in entity_ids}
+    aliases: dict[int, list[tuple[str, str]]] = {
+        entity_id: [] for entity_id in entity_ids
+    }
     for alias in NonPersonEntityAlias.objects.filter(entity_id__in=entity_ids).order_by(
         "name", "id"
     ):
@@ -449,7 +447,9 @@ def _load(*, for_update: bool) -> _Loaded:
     decision_ids = [row.pk for row in decisions.values()]
     corrections = {
         row.decision_id: row
-        for row in NonPersonEntityCorrection.objects.filter(decision_id__in=decision_ids)
+        for row in NonPersonEntityCorrection.objects.filter(
+            decision_id__in=decision_ids
+        )
     }
     occurrence_counts = {entity_id: 0 for entity_id in entity_ids}
     for entity_id in ArchiveItemEntityOccurrence.objects.filter(
@@ -531,7 +531,9 @@ def _applied_reasons(state: _Loaded) -> list[str]:
             correction.manifest_sha256 != sha
             or correction.approval_reference != APPROVAL_REFERENCE
         ):
-            reasons.append(f"correction provenance mismatch {operation['candidate_id']}")
+            reasons.append(
+                f"correction provenance mismatch {operation['candidate_id']}"
+            )
         reasons.extend(_applied_operation(state, operation, decision, correction))
     return reasons
 
@@ -569,10 +571,15 @@ def _applied_operation(state, operation, decision, correction) -> list[str]:
     elif operation["kind"] == "create_effective":
         if correction.retired_entity_id is not None:
             reasons.append(f"unexpected retirement {candidate_id}")
-        if operation["candidate_id"] == "EC0251" and decision.result_entity_id is not None:
+        if (
+            operation["candidate_id"] == "EC0251"
+            and decision.result_entity_id is not None
+        ):
             reasons.append("EC0251 historical entity is no longer null")
         if operation["candidate_id"] == "EC0521":
-            owner = state.decisions[(operation["owner_source"], operation["owner_candidate_id"])]
+            owner = state.decisions[
+                (operation["owner_source"], operation["owner_candidate_id"])
+            ]
             if decision.result_entity_id != owner.result_entity_id:
                 reasons.append("EC0521 no longer points at al-Daher")
             if correction.effective_entity_id == decision.result_entity_id:
@@ -651,7 +658,10 @@ def _historical_reasons(state: _Loaded) -> list[str]:
                 (operation["survivor_source"], operation["survivor_candidate_id"])
             ]
             survivor = state.entities.get(survivor_decision.result_entity_id)
-            if survivor_decision.decision != ReviewedNonPersonEntityDecision.Decision.APPROVE:
+            if (
+                survivor_decision.decision
+                != ReviewedNonPersonEntityDecision.Decision.APPROVE
+            ):
                 reasons.append("faculty survivor decision is not APPROVE")
             if entity is None or survivor is None:
                 reasons.append("faculty entities missing")
@@ -676,7 +686,9 @@ def _historical_reasons(state: _Loaded) -> list[str]:
                     or other.merge_target_candidate_id != "EC0225"
                     or other.result_entity_id != survivor.pk
                 ):
-                    reasons.append(f"{candidate_id} does not point at the faculty survivor")
+                    reasons.append(
+                        f"{candidate_id} does not point at the faculty survivor"
+                    )
             reasons.extend(
                 _name_collision(
                     name=operation["alias_name"],
@@ -744,14 +756,19 @@ def _replay_result_entity(state, operation, decision) -> list[str]:
             return ["target entity mismatch EC0251"]
         return []
     if candidate_id == "EC0521":
-        owner = state.decisions[(operation["owner_source"], operation["owner_candidate_id"])]
+        owner = state.decisions[
+            (operation["owner_source"], operation["owner_candidate_id"])
+        ]
         if decision.result_entity_id != owner.result_entity_id:
             return ["target entity mismatch EC0521"]
         return []
     survivor = state.decisions[
         (operation["survivor_source"], operation["survivor_candidate_id"])
     ]
-    if decision.result_entity_id is None or decision.result_entity_id == survivor.result_entity_id:
+    if (
+        decision.result_entity_id is None
+        or decision.result_entity_id == survivor.result_entity_id
+    ):
         return ["target entity mismatch EC0455"]
     return []
 
@@ -786,7 +803,9 @@ def _historical_entity(state, entity, operation) -> list[str]:
     return reasons
 
 
-def _name_collision(*, name: str, allowed_entity_ids: set[int], label: str) -> list[str]:
+def _name_collision(
+    *, name: str, allowed_entity_ids: set[int], label: str
+) -> list[str]:
     if not name:
         return []
     excluded = list(allowed_entity_ids) or [-1]
@@ -880,7 +899,9 @@ def _write(state: _Loaded) -> None:
             entity_subtype=operation["entity_subtype"],
             sha=sha,
         )
-    retire = next(operation for operation in OPERATIONS if operation["kind"] == "retire_duplicate")
+    retire = next(
+        operation for operation in OPERATIONS if operation["kind"] == "retire_duplicate"
+    )
     decision = state.decisions[(retire["source"], retire["candidate_id"])]
     survivor_decision = state.decisions[
         (retire["survivor_source"], retire["survivor_candidate_id"])
@@ -972,14 +993,18 @@ def _alias_rows() -> tuple[tuple[int, int, str, str], ...]:
     )
 
 
-def _require_only_new_alias(before: tuple[tuple[int, int, str, str], ...], state: _Loaded) -> None:
+def _require_only_new_alias(
+    before: tuple[tuple[int, int, str, str], ...], state: _Loaded
+) -> None:
     after = _alias_rows()
     before_ids = {row[0] for row in before}
     created = [row for row in after if row[0] not in before_ids]
     kept = [row for row in after if row[0] in before_ids]
     if kept != list(before) or len(created) != 1:
         raise CorrectionApplyError(("existing aliases changed",))
-    retire = next(operation for operation in OPERATIONS if operation["kind"] == "retire_duplicate")
+    retire = next(
+        operation for operation in OPERATIONS if operation["kind"] == "retire_duplicate"
+    )
     survivor_id = state.decisions[
         (retire["survivor_source"], retire["survivor_candidate_id"])
     ].result_entity_id
@@ -990,13 +1015,17 @@ def _require_only_new_alias(before: tuple[tuple[int, int, str, str], ...], state
 def _hospital_snapshot(hospital_id: int | None) -> tuple | None:
     if hospital_id is None:
         return None
-    row = NonPersonEntity.objects.filter(pk=hospital_id).values_list(
-        "id",
-        "canonical_name",
-        "display_name",
-        "entity_type",
-        "entity_subtype",
-    ).first()
+    row = (
+        NonPersonEntity.objects.filter(pk=hospital_id)
+        .values_list(
+            "id",
+            "canonical_name",
+            "display_name",
+            "entity_type",
+            "entity_subtype",
+        )
+        .first()
+    )
     return row
 
 

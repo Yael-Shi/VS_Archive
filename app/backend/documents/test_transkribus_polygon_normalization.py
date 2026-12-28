@@ -35,7 +35,9 @@ from documents.services.transkribus_snapshot_parser import (
     parse_document_pages_for_snapshot,
     parse_page_xml_for_snapshot,
 )
-from documents.services.transkribus_snapshot_storage import store_transkribus_transcript_snapshot
+from documents.services.transkribus_snapshot_storage import (
+    store_transkribus_transcript_snapshot,
+)
 
 _ENGINE = "transkribus-pylaia:42"
 
@@ -72,7 +74,11 @@ def _page_body(*, lines: str, width: int = 3000, height: int = 4000) -> str:
 class PolygonNormalizationParserTests(TestCase):
     def test_document_358_point_clamps_and_preserves_text(self):
         xml = _page_xml(
-            _page_body(lines=_line_xml(line_id="l29464", points="3001,1219 10,10 20,30", text="שורה"))
+            _page_body(
+                lines=_line_xml(
+                    line_id="l29464", points="3001,1219 10,10 20,30", text="שורה"
+                )
+            )
         )
         v1 = parse_page_xml_for_snapshot(
             xml,
@@ -104,7 +110,11 @@ class PolygonNormalizationParserTests(TestCase):
 
     def test_document_393_negative_point_clamps_to_zero(self):
         xml = _page_xml(
-            _page_body(lines=_line_xml(line_id="l30787", points="-5,1377 10,10 20,30", text="שורה"))
+            _page_body(
+                lines=_line_xml(
+                    line_id="l30787", points="-5,1377 10,10 20,30", text="שורה"
+                )
+            )
         )
         parsed = parse_page_xml_for_snapshot(
             xml, page_index=2, page_nr=2, transcript_ts_id="ts"
@@ -220,11 +230,15 @@ class PolygonNormalizationParserTests(TestCase):
 
     def test_one_minor_page_makes_the_document_hover_eligible(self):
         good = _page_xml(
-            _page_body(lines=_line_xml(line_id="ok", points="10,10 40,10 40,40", text="א"))
+            _page_body(
+                lines=_line_xml(line_id="ok", points="10,10 40,10 40,40", text="א")
+            )
         )
         minor = _page_xml(
             _page_body(
-                lines=_line_xml(line_id="edge", points="3001,1219 10,10 20,30", text="ב")
+                lines=_line_xml(
+                    line_id="edge", points="3001,1219 10,10 20,30", text="ב"
+                )
             )
         )
         pages = [
@@ -240,14 +254,20 @@ class PolygonNormalizationParserTests(TestCase):
         self.assertEqual(v2.parser_version, PARSER_VERSION_V2)
         self.assertEqual(v2.canonical_text, v1.canonical_text)
         self.assertEqual(v2.canonical_text_sha256, v1.canonical_text_sha256)
-        self.assertEqual(v2.pages[1].lines[0].char_start, v1.pages[1].lines[0].char_start)
+        self.assertEqual(
+            v2.pages[1].lines[0].char_start, v1.pages[1].lines[0].char_start
+        )
 
     def test_large_excursion_keeps_document_hover_ineligible(self):
         good = _page_xml(
-            _page_body(lines=_line_xml(line_id="ok", points="10,10 40,10 40,40", text="א"))
+            _page_body(
+                lines=_line_xml(line_id="ok", points="10,10 40,10 40,40", text="א")
+            )
         )
         far = _page_xml(
-            _page_body(lines=_line_xml(line_id="far", points="3006,10 10,10 20,30", text="ב"))
+            _page_body(
+                lines=_line_xml(line_id="far", points="3006,10 10,10 20,30", text="ב")
+            )
         )
         parsed = parse_document_pages_for_snapshot(
             [
@@ -290,7 +310,9 @@ class HoverGeometryRepairTests(TestCase):
             engine_runtime=_ENGINE,
         )
         good = _page_xml(
-            _page_body(lines=_line_xml(line_id="ok", points="10,10 40,10 40,40", text="א"))
+            _page_body(
+                lines=_line_xml(line_id="ok", points="10,10 40,10 40,40", text="א")
+            )
         )
         edge = _page_xml(
             _page_body(lines=_line_xml(line_id="edge", points=points, text="ב"))
@@ -407,9 +429,12 @@ class HoverGeometryRepairTests(TestCase):
             snapshot_id=297,
             points="3001,1219 10,10 20,30",
         )
-        with self._s3(xml_by_key), patch(
-            "documents.services.transkribus_snapshot_storage.put_object_bytes"
-        ) as put:
+        with (
+            self._s3(xml_by_key),
+            patch(
+                "documents.services.transkribus_snapshot_storage.put_object_bytes"
+            ) as put,
+        ):
             plan = plan_hover_geometry_repair(document_id=358, snapshot_id=297)
         put.assert_not_called()
         self.assertEqual(plan.outcome, "READY_TO_APPLY")
@@ -449,9 +474,12 @@ class HoverGeometryRepairTests(TestCase):
         before_ids = set(
             DocumentTextResult.objects.filter(document=doc).values_list("pk", flat=True)
         )
-        with self._s3(xml_by_key), patch(
-            "documents.services.transkribus_snapshot_storage.put_object_bytes"
-        ) as put:
+        with (
+            self._s3(xml_by_key),
+            patch(
+                "documents.services.transkribus_snapshot_storage.put_object_bytes"
+            ) as put,
+        ):
             plan = plan_hover_geometry_repair(document_id=393, snapshot_id=307)
             result = apply_hover_geometry_repair(plan=plan, actor=actor)
             again = apply_hover_geometry_repair(plan=plan, actor=actor)
@@ -493,12 +521,20 @@ class HoverGeometryRepairTests(TestCase):
             DocumentTextResult.VerificationStatus.VERIFIED,
         )
         self.assertEqual(
-            set(DocumentTextResult.objects.filter(document=doc).values_list("pk", flat=True)),
+            set(
+                DocumentTextResult.objects.filter(document=doc).values_list(
+                    "pk", flat=True
+                )
+            ),
             before_ids,
         )
         self.assertTrue(is_binding_trusted_for_hover(hebrew))
-        self.assertEqual(hebrew.transkribus_snapshot_binding.snapshot_id, replacement.pk)
-        self.assertEqual(source.transkribus_snapshot_binding.snapshot_id, replacement.pk)
+        self.assertEqual(
+            hebrew.transkribus_snapshot_binding.snapshot_id, replacement.pk
+        )
+        self.assertEqual(
+            source.transkribus_snapshot_binding.snapshot_id, replacement.pk
+        )
 
     def test_apply_refuses_when_text_changes_during_storage(self):
         _doc, _snapshot, xml_by_key = self._build(
@@ -524,11 +560,13 @@ class HoverGeometryRepairTests(TestCase):
             source.save(update_fields=["text", "source_revision", "updated_at"])
             return result
 
-        with self._s3(xml_by_key), patch(
-            "documents.services.transkribus_snapshot_storage.put_object_bytes"
-        ), patch(
-            "documents.services.transkribus_hover_geometry_repair.store_transkribus_transcript_snapshot",
-            side_effect=store_and_edit,
+        with (
+            self._s3(xml_by_key),
+            patch("documents.services.transkribus_snapshot_storage.put_object_bytes"),
+            patch(
+                "documents.services.transkribus_hover_geometry_repair.store_transkribus_transcript_snapshot",
+                side_effect=store_and_edit,
+            ),
         ):
             plan = plan_hover_geometry_repair(document_id=358, snapshot_id=297)
             with self.assertRaises(HoverGeometryRepairError) as caught:
@@ -575,11 +613,13 @@ class HoverGeometryRepairTests(TestCase):
             hook(result)
             return result
 
-        with self._s3(xml_by_key), patch(
-            "documents.services.transkribus_snapshot_storage.put_object_bytes"
-        ), patch(
-            "documents.services.transkribus_hover_geometry_repair.store_transkribus_transcript_snapshot",
-            side_effect=wrapped,
+        with (
+            self._s3(xml_by_key),
+            patch("documents.services.transkribus_snapshot_storage.put_object_bytes"),
+            patch(
+                "documents.services.transkribus_hover_geometry_repair.store_transkribus_transcript_snapshot",
+                side_effect=wrapped,
+            ),
         ):
             plan = plan_hover_geometry_repair(document_id=358, snapshot_id=297)
             with self.assertRaises(HoverGeometryRepairError) as caught:
