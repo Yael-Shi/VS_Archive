@@ -326,26 +326,20 @@
         <div class="filter-chips">
           <span class="filter-chips__label">סינון פעיל:</span>
           {% for chip in active_filter_chips %}
-            {% if chip.kind == "person" %}
-              <span class="filter-chip filter-chip--person">
-                <span class="filter-chip__key">{{ chip.label }}:</span>
+            <span class="filter-chip filter-chip--removable{% if chip.kind == "person" %} filter-chip--person{% endif %}">
+              <span class="filter-chip__key">{{ chip.label }}:</span>
+              {% if chip.detail_href %}
                 <a class="filter-chip__person-name" href="{{ chip.detail_href }}">{{ chip.value }}</a>
-                <a
-                  class="filter-chip__remove"
-                  href="{% url 'archive-list' %}{{ chip.remove_href_suffix }}"
-                  aria-label="{{ chip.remove_aria_label }}"
-                >×</a>
-              </span>
-            {% else %}
+              {% else %}
+                <span class="filter-chip__value">{{ chip.value }}</span>
+              {% endif %}
               <a
-                class="filter-chip filter-chip--action"
+                class="filter-chip__remove"
                 href="{% url 'archive-list' %}{{ chip.remove_href_suffix }}"
+                aria-label="{{ chip.remove_aria_label }}"
                 title="הסרת {{ chip.label }}"
-              >
-                <span class="filter-chip__key">{{ chip.label }}:</span>
-                {{ chip.value }}
-              </a>
-            {% endif %}
+              >×</a>
+            </span>
           {% endfor %}
         </div>
         {% if advanced_filters_active %}
