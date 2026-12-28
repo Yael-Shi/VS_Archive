@@ -40,7 +40,7 @@ REGISTRY_EMPTY_SEARCH_MESSAGE = "לא נמצאו תוצאות תואמות."
 REGISTRY_EMPTY_INDEX_MESSAGE = "אין כרגע רשומות להצגה."
 REGISTRY_MATCHED_ALIAS_LABEL = "נמצא גם בשם"
 
-_TYPE_LABELS = {
+_TYPE_LABELS: dict[str, str] = {
     NonPersonEntity.EntityType.PLACE: "מקום",
     NonPersonEntity.EntityType.ORGANIZATION: "ארגון",
     NonPersonEntity.EntityType.COMMUNITY: "קהילה",
@@ -50,7 +50,7 @@ _TYPE_LABELS = {
     NonPersonEntity.EntityType.NAMED_GROUP: "קבוצה בשם",
 }
 
-_SUBTYPE_LABELS = {
+_SUBTYPE_LABELS: dict[str, str] = {
     NonPersonEntity.EntitySubtype.ARTICLE_OR_SERIES: "מאמר או סדרה",
     NonPersonEntity.EntitySubtype.ASSOCIATION_OR_NGO: "עמותה או ארגון",
     NonPersonEntity.EntitySubtype.BOOK: "ספר",

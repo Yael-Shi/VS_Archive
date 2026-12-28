@@ -51,7 +51,7 @@ STALE_OCCURRENCE_STATUS = "אינו תואם לטקסט המוצג"
 
 _NAME_MAX_LENGTH = 255
 
-_ALIAS_KIND_LABELS = {
+_ALIAS_KIND_LABELS: dict[str, str] = {
     NonPersonEntityAlias.Kind.LANGUAGE_VARIANT: "שם בשפה אחרת",
     NonPersonEntityAlias.Kind.OCR_VARIANT: "וריאנט זיהוי טקסט",
     NonPersonEntityAlias.Kind.SPELLING_VARIANT: "וריאנט כתיב",
@@ -60,7 +60,7 @@ _ALIAS_KIND_LABELS = {
     NonPersonEntityAlias.Kind.CURRENT_NAME: "שם נוכחי",
 }
 
-_TEXT_KIND_LABELS = {
+_TEXT_KIND_LABELS: dict[str, str] = {
     ArchiveItemEntityOccurrence.TextKind.MANUAL_TEXT: "טקסט ידני",
     ArchiveItemEntityOccurrence.TextKind.OCR_TRANSCRIPTION: "תעתיק",
 }
