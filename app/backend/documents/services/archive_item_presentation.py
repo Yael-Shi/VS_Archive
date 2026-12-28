@@ -39,8 +39,11 @@ from documents.services.archive_advanced_search import (
     EMPTY_ARCHIVE_ADVANCED_FILTERS,
     ArchiveAdvancedFilters,
     archive_advanced_filters_without_author,
+    archive_advanced_filters_without_category,
     archive_advanced_filters_without_entity,
+    archive_advanced_filters_without_event,
     archive_advanced_filters_without_person,
+    archive_advanced_filters_without_tag,
     archive_advanced_filters_without_year,
     build_archive_advanced_filter_summary_items,
 )
@@ -722,6 +725,17 @@ def archive_public_list_filter_context(
     }
 
 
+def _choice_names_by_id(choices: Sequence[object]) -> dict[int, str]:
+    names: dict[int, str] = {}
+    for choice in choices:
+        choice_id = getattr(choice, "pk", None)
+        if choice_id is None:
+            choice_id = getattr(choice, "id", None)
+        if isinstance(choice_id, int):
+            names[choice_id] = str(getattr(choice, "name", choice_id))
+    return names
+
+
 def archive_public_list_active_filter_summary_context(
     *,
     q: str = "",
@@ -736,8 +750,6 @@ def archive_public_list_active_filter_summary_context(
     entity_choices: Sequence[object] = (),
 ) -> dict[str, object]:
     """Compact active-filter chips with canonical remove/edit/clear links."""
-    from dataclasses import replace
-
     filters = advanced_filters or EMPTY_ARCHIVE_ADVANCED_FILTERS
     summary_items = build_archive_advanced_filter_summary_items(
         q=q,
@@ -755,41 +767,106 @@ def archive_public_list_active_filter_summary_context(
         for choice in person_choices
         if getattr(choice, "pk", None) is not None
     }
+    category_name_by_id = _choice_names_by_id(category_choices)
+    event_name_by_id = _choice_names_by_id(event_choices)
+    tag_name_by_id = _choice_names_by_id(tag_choices)
+
+    def _selected_ids(
+        item: dict[str, object], fallback: tuple[int, ...]
+    ) -> tuple[int, ...]:
+        raw_ids = item.get("ids")
+        if not isinstance(raw_ids, (list, tuple)) or not raw_ids:
+            return fallback
+        parsed = tuple(value for value in raw_ids if isinstance(value, int))
+        return parsed or fallback
+
+    def _append_remove_chip(
+        *,
+        kind: str,
+        label: str,
+        value: str,
+        remove_filters: ArchiveAdvancedFilters,
+        remove_q: str = q,
+        extra: dict[str, object] | None = None,
+        advanced_open: bool = False,
+        remove_aria_label: str | None = None,
+    ) -> None:
+        remove_query = build_archive_public_list_query(
+            q=remove_q,
+            item_type_filter=item_type_filter,
+            per_page=per_page,
+            advanced_filters=remove_filters,
+            advanced_open=advanced_open,
+        )
+        chip: dict[str, object] = {
+            "kind": kind,
+            "label": label,
+            "value": value,
+            "remove_href_suffix": f"?{remove_query}" if remove_query else "",
+            "remove_aria_label": (
+                remove_aria_label
+                if remove_aria_label is not None
+                else f"הסרת {label}: {value}"
+            ),
+        }
+        if extra:
+            chip.update(extra)
+        chips.append(chip)
+
     for item in summary_items:
         kind = str(item["kind"])
         if kind == "person":
-            selected_person_ids: tuple[int, ...] = filters.person_ids
-            raw_person_ids = item.get("ids")
-            if isinstance(raw_person_ids, (list, tuple)) and raw_person_ids:
-                parsed_person_ids: list[int] = []
-                for raw_person_id in raw_person_ids:
-                    if isinstance(raw_person_id, int):
-                        parsed_person_ids.append(raw_person_id)
-                if parsed_person_ids:
-                    selected_person_ids = tuple(parsed_person_ids)
-            for person_id in selected_person_ids:
+            for person_id in _selected_ids(item, filters.person_ids):
                 person_name = person_name_by_id.get(person_id, str(person_id))
-                remove_query = build_archive_public_list_query(
-                    q=q,
-                    item_type_filter=item_type_filter,
-                    per_page=per_page,
-                    advanced_filters=archive_advanced_filters_without_person(
+                _append_remove_chip(
+                    kind="person",
+                    label="אדם",
+                    value=person_name,
+                    remove_filters=archive_advanced_filters_without_person(
                         filters, person_id
                     ),
-                    advanced_open=True,
-                )
-                chips.append(
-                    {
-                        "kind": "person",
-                        "label": "אדם",
-                        "value": person_name,
+                    extra={
                         "person_id": person_id,
                         "detail_href": person_public_page_url(person_id),
-                        "remove_href_suffix": (
-                            f"?{remove_query}" if remove_query else ""
-                        ),
-                        "remove_aria_label": f"הסרת {person_name}",
-                    }
+                    },
+                    advanced_open=True,
+                    remove_aria_label=f"הסרת {person_name}",
+                )
+            continue
+        if kind == "category":
+            for category_id in _selected_ids(item, filters.category_ids):
+                _append_remove_chip(
+                    kind="category",
+                    label="קטגוריה",
+                    value=category_name_by_id.get(category_id, str(category_id)),
+                    remove_filters=archive_advanced_filters_without_category(
+                        filters, category_id
+                    ),
+                    extra={"category_id": category_id},
+                )
+            continue
+        if kind == "event":
+            for event_id in _selected_ids(item, filters.event_ids):
+                _append_remove_chip(
+                    kind="event",
+                    label="אירוע",
+                    value=event_name_by_id.get(event_id, str(event_id)),
+                    remove_filters=archive_advanced_filters_without_event(
+                        filters, event_id
+                    ),
+                    extra={"event_id": event_id},
+                )
+            continue
+        if kind == "tag":
+            for tag_id in _selected_ids(item, filters.tag_ids):
+                _append_remove_chip(
+                    kind="tag",
+                    label="תגית",
+                    value=tag_name_by_id.get(tag_id, str(tag_id)),
+                    remove_filters=archive_advanced_filters_without_tag(
+                        filters, tag_id
+                    ),
+                    extra={"tag_id": tag_id},
                 )
             continue
         remove_filters = filters
@@ -798,29 +875,16 @@ def archive_public_list_active_filter_summary_context(
             remove_q = ""
         elif kind == "author":
             remove_filters = archive_advanced_filters_without_author(filters)
-        elif kind == "category":
-            remove_filters = replace(filters, category_ids=())
-        elif kind == "event":
-            remove_filters = replace(filters, event_ids=())
-        elif kind == "tag":
-            remove_filters = replace(filters, tag_ids=())
         elif kind == "entity":
             remove_filters = archive_advanced_filters_without_entity(filters)
         elif kind == "year":
             remove_filters = archive_advanced_filters_without_year(filters)
-        remove_query = build_archive_public_list_query(
-            q=remove_q,
-            item_type_filter=item_type_filter,
-            per_page=per_page,
-            advanced_filters=remove_filters,
-        )
-        chips.append(
-            {
-                "kind": kind,
-                "label": item["label"],
-                "value": item["value"],
-                "remove_href_suffix": f"?{remove_query}" if remove_query else "",
-            }
+        _append_remove_chip(
+            kind=kind,
+            label=str(item["label"]),
+            value=str(item["value"]),
+            remove_filters=remove_filters,
+            remove_q=remove_q,
         )
 
     edit_query = build_archive_public_list_query(

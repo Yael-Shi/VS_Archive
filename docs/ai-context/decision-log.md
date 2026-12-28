@@ -1,5 +1,19 @@
 # VS-Archive Decision Log
 
+## Author edit person-link customizable select (2026-12-28)
+
+**Decision:** The staff Author edit person-link control stays a native `<select id="author_person_id">`. Where the browser supports customizable selects, CSS opts that control into `appearance: base-select` so the opened picker matches the field width and long option text, including aliases, wraps.
+
+**Current behavior:** Unsupported browsers keep the classic native dropdown. The select still submits `person_id`, and linking still validates by Person id. Other selects are unchanged.
+
+## Removable active-filter chips on `/archive/` (2026-12-28)
+
+**Decision:** Every individually selected `/archive/` filter value has its own chip and × remove control.
+
+**Current behavior:** Category, event, tag, and Person each render one chip per selected id. Removing one chip drops only that id and keeps the other values of the same type and every other active filter. Search text, author, entity, and the year range each remain one chip because those filters are single values. Search text is not split into words, and `year`/`year_to` stay one range. Non-Person removal still does not add `advanced=1`. Person removal still always keeps `advanced=1`. The non-Person × `aria-label` is `הסרת {label}: {value}`. Staff document and backlog list chips are out of scope.
+
+**Supersedes:** grouped category/event/tag chips and the whole-chip remove link in "Public Person active-filter chip UX".
+
 ## Academic index read layer (2026-11-15)
 
 **Decision:** Stage 3A reads the controlled topic vocabulary through `documents/services/academic_index_read.py`. Stage 1 graph helpers stay unchanged. A stored row is readable when its status is APPROVED and its decision event action is IMPORT, APPROVE, or SUPERSEDE. `AcademicIndexAudience.STAFF` requires `is_document_admin`; otherwise the call raises `PermissionDenied` before any query. Public and staff path types are separate, and public and staff navigation types are separate. A public path names only a publicly eligible topic and carries neither depth nor an omitted-path field. `cycle_detected` and `graph_truncated` stay on the internal closure and on staff navigation. Reachability is unweighted breadth-first search, and cycles are found by a separate iterative active-path coloring pass. This stage adds no setting and no route.
@@ -3370,7 +3384,9 @@ A separate visible **×** is a GET link that removes only that Person id.
 
 - Non-Person chips (q / author / category / event / tag / year) stay
   grouped whole-chip remove links. Category/event/tag still clear their
-  entire id group in one click.
+  entire id group in one click. **Superseded:** category/event/tag now
+  render one chip per selected id, and every chip uses the × control
+  (see **Removable active-filter chips on `/archive/`**).
 - Person remove uses `archive_advanced_filters_without_person` and
   `build_archive_public_list_query(..., advanced_open=True)`. The remove
   URL always includes **`advanced=1`**, including after the last Person,
@@ -3985,8 +4001,9 @@ repeatable **`person=<person_id>`** structured filter. It originally meant
 - Active chips: **one chip per selected Person id** (canonical
   `Person.name`). Name → Person page; × removes that id only via
   `archive_advanced_filters_without_person` and always keeps
-  `advanced=1`. Other filter chips remain grouped. See **Public Person
-  active-filter chip UX**.
+  `advanced=1`. Category, event, and tag chips are also one per selected
+  id. See **Public Person active-filter chip UX** and **Removable
+  active-filter chips on `/archive/`**.
 - Historical person-name **Tags remain** and still power tag filter,
   `/archive/tags/<id>/`, tag chips, and tag `q` indexing. An item may match
   both a person Tag and the new Person filter during transition.

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
@@ -784,7 +786,12 @@ class ArchiveAdvancedPersonFilterUiTests(TestCase):
             [chip["value"] for chip in person_chips], ["Ada Chip", "Charles Chip"]
         )
         html = resp.content.decode("utf-8")
-        self.assertEqual(html.count('class="filter-chip filter-chip--person"'), 2)
+        self.assertEqual(
+            html.count(
+                'class="filter-chip filter-chip--removable filter-chip--person"'
+            ),
+            2,
+        )
         self.assertNotIn("Ada Chip, Charles Chip", html)
         self.assertNotIn('<span class="filter-chip__key">אנשים:</span>', html)
 
@@ -998,19 +1005,20 @@ class ArchiveAdvancedPersonFilterUiTests(TestCase):
             self.assertIn('class="filter-chip__remove"', html)
             self.assertIn("×", html)
 
-    def test_non_person_chips_remain_grouped_action_links(self):
+    def test_multi_value_filters_render_one_chip_per_selected_value(self):
         ada = Person.objects.create(name="Ada Other")
         charles = Person.objects.create(name="Charles Other")
         cat_a = ArchiveCategory.objects.create(name="Chip Cat A", slug="chip-cat-a")
         cat_b = ArchiveCategory.objects.create(name="Chip Cat B", slug="chip-cat-b")
-        event = ArchiveEvent.objects.create(name="Chip Event", slug="chip-event")
+        event_a = ArchiveEvent.objects.create(name="Chip Event A", slug="chip-event-a")
+        event_b = ArchiveEvent.objects.create(name="Chip Event B", slug="chip-event-b")
         tag_a = _create_tag(name="Chip Tag A")
         tag_b = _create_tag(name="Chip Tag B")
         item = _public_manual("Unrelated chips item", author_name="Chip Author")
         update_archive_item_discovery_metadata(
             item,
             category_names=["Chip Cat A", "Chip Cat B"],
-            event_names=["Chip Event"],
+            event_names=["Chip Event A", "Chip Event B"],
             tag_names=["Chip Tag A", "Chip Tag B"],
         )
         ArchiveItemPerson.objects.create(archive_item=item, person=ada)
@@ -1020,50 +1028,239 @@ class ArchiveAdvancedPersonFilterUiTests(TestCase):
         resp = self.client.get(
             self.url,
             [
-                ("q", "ChipQuery"),
+                ("q", "ChipQuery with spaces"),
                 ("author", str(author_id)),
                 ("category", str(cat_a.id)),
                 ("category", str(cat_b.id)),
-                ("event", str(event.id)),
+                ("event", str(event_a.id)),
+                ("event", str(event_b.id)),
                 ("tag", str(tag_a.id)),
                 ("tag", str(tag_b.id)),
                 ("person", str(ada.id)),
                 ("person", str(charles.id)),
+                ("year", "1950"),
+                ("year_to", "1955"),
             ],
         )
         chips = resp.context["active_filter_chips"]
-        category_chip = next(chip for chip in chips if chip["kind"] == "category")
-        event_chip = next(chip for chip in chips if chip["kind"] == "event")
-        tag_chip = next(chip for chip in chips if chip["kind"] == "tag")
+        category_chips = [chip for chip in chips if chip["kind"] == "category"]
+        event_chips = [chip for chip in chips if chip["kind"] == "event"]
+        tag_chips = [chip for chip in chips if chip["kind"] == "tag"]
         author_chip = next(chip for chip in chips if chip["kind"] == "author")
         q_chip = next(chip for chip in chips if chip["kind"] == "q")
+        year_chip = next(chip for chip in chips if chip["kind"] == "year")
         person_chips = [chip for chip in chips if chip["kind"] == "person"]
 
-        self.assertEqual(len([chip for chip in chips if chip["kind"] == "category"]), 1)
-        self.assertEqual(category_chip["value"], "Chip Cat A, Chip Cat B")
-        self.assertNotIn("detail_href", category_chip)
-        self.assertNotIn("remove_aria_label", category_chip)
-        self.assertNotIn("person_id", category_chip)
-        self.assertEqual(event_chip["value"], "Chip Event")
-        self.assertEqual(tag_chip["value"], "Chip Tag A, Chip Tag B")
+        self.assertEqual(
+            [chip["value"] for chip in category_chips], ["Chip Cat A", "Chip Cat B"]
+        )
+        self.assertEqual(
+            [chip["category_id"] for chip in category_chips], [cat_a.id, cat_b.id]
+        )
+        self.assertEqual(
+            [chip["value"] for chip in event_chips], ["Chip Event A", "Chip Event B"]
+        )
+        self.assertEqual(
+            [chip["value"] for chip in tag_chips], ["Chip Tag A", "Chip Tag B"]
+        )
+        self.assertNotIn("detail_href", category_chips[0])
+        self.assertEqual(
+            category_chips[0]["remove_aria_label"], "הסרת קטגוריה: Chip Cat A"
+        )
+        self.assertNotIn("person_id", category_chips[0])
         self.assertEqual(author_chip["value"], "Chip Author")
-        self.assertEqual(q_chip["value"], "ChipQuery")
+        self.assertEqual(q_chip["value"], "ChipQuery with spaces")
+        self.assertEqual(len([chip for chip in chips if chip["kind"] == "q"]), 1)
+        self.assertEqual(year_chip["value"], "1950–1955")
         self.assertEqual(len(person_chips), 2)
 
-        category_remove = parse_qs(str(category_chip["remove_href_suffix"]).lstrip("?"))
-        self.assertNotIn("category", category_remove)
+        category_remove = parse_qs(
+            str(category_chips[0]["remove_href_suffix"]).lstrip("?")
+        )
+        self.assertEqual(category_remove["category"], [str(cat_b.id)])
+        self.assertEqual(category_remove["event"], [str(event_a.id), str(event_b.id)])
+        self.assertEqual(category_remove["tag"], [str(tag_a.id), str(tag_b.id)])
         self.assertEqual(category_remove["person"], [str(ada.id), str(charles.id)])
+        self.assertEqual(category_remove["q"], ["ChipQuery with spaces"])
         self.assertNotIn("advanced", category_remove)
 
         html = resp.content.decode("utf-8")
-        self.assertIn('title="הסרת קטגוריות"', html)
-        self.assertIn('title="הסרת תגיות"', html)
+        self.assertNotIn("Chip Cat A, Chip Cat B", html)
+        self.assertIn('title="הסרת קטגוריה"', html)
+        self.assertIn('title="הסרת תגית"', html)
         self.assertIn('title="הסרת אירוע"', html)
         self.assertIn('title="הסרת מחבר/ת"', html)
         self.assertIn('title="הסרת חיפוש"', html)
-        self.assertEqual(html.count('class="filter-chip__remove"'), 2)
-        self.assertEqual(html.count('class="filter-chip filter-chip--person"'), 2)
-        self.assertNotIn("filter-chip--person", str(category_chip))
+        self.assertIn('title="הסרת שנים"', html)
+        self.assertEqual(html.count('class="filter-chip__remove"'), len(chips))
+        self.assertEqual(
+            html.count('class="filter-chip filter-chip--removable"'),
+            len(chips) - len(person_chips),
+        )
+        self.assertEqual(html.count('class="filter-chip filter-chip--action"'), 1)
+        self.assertEqual(
+            html.count(
+                'class="filter-chip filter-chip--removable filter-chip--person"'
+            ),
+            2,
+        )
+        self.assertNotIn("filter-chip--person", str(category_chips[0]))
+
+    def test_removing_one_multi_value_chip_preserves_remaining_values(self):
+        cat_a = ArchiveCategory.objects.create(name="Keep Cat A", slug="keep-cat-a")
+        cat_b = ArchiveCategory.objects.create(name="Keep Cat B", slug="keep-cat-b")
+        event_a = ArchiveEvent.objects.create(name="Keep Event A", slug="keep-event-a")
+        event_b = ArchiveEvent.objects.create(name="Keep Event B", slug="keep-event-b")
+        tag_a = _create_tag(name="Keep Tag A")
+        tag_b = _create_tag(name="Keep Tag B")
+        item = _public_manual("Keep multi chips", author_name="Keep Author")
+        update_archive_item_discovery_metadata(
+            item,
+            category_names=["Keep Cat A", "Keep Cat B"],
+            event_names=["Keep Event A", "Keep Event B"],
+            tag_names=["Keep Tag A", "Keep Tag B"],
+        )
+        author_id = _author_id(item)
+        params = [
+            ("q", "KeepQuery"),
+            ("author", str(author_id)),
+            ("category", str(cat_a.id)),
+            ("category", str(cat_b.id)),
+            ("event", str(event_a.id)),
+            ("event", str(event_b.id)),
+            ("tag", str(tag_a.id)),
+            ("tag", str(tag_b.id)),
+        ]
+        resp = self.client.get(self.url, params)
+        chips = resp.context["active_filter_chips"]
+
+        cases = (
+            ("category", cat_a.id, "advanced_filter_category_ids", (cat_b.id,)),
+            ("event", event_a.id, "advanced_filter_event_ids", (event_b.id,)),
+            ("tag", tag_a.id, "advanced_filter_tag_ids", (tag_b.id,)),
+        )
+        for kind, removed_id, context_key, remaining_ids in cases:
+            with self.subTest(kind=kind):
+                chip = next(
+                    item_chip
+                    for item_chip in chips
+                    if item_chip["kind"] == kind
+                    and item_chip[f"{kind}_id"] == removed_id
+                )
+                removed = self.client.get(f"{self.url}{chip['remove_href_suffix']}")
+                self.assertEqual(removed.status_code, 200)
+                self.assertEqual(removed.context[context_key], remaining_ids)
+                self.assertEqual(removed.context["q"], "KeepQuery")
+                self.assertEqual(removed.context["advanced_filter_author"], author_id)
+                remaining_values = [
+                    item_chip["value"]
+                    for item_chip in removed.context["active_filter_chips"]
+                    if item_chip["kind"] == kind
+                ]
+                self.assertEqual(len(remaining_values), 1)
+                html = removed.content.decode("utf-8")
+                self.assertIn(f'name="{kind}" value="{remaining_ids[0]}"', html)
+                self.assertNotIn(f'name="{kind}" value="{removed_id}"', html)
+
+        last_category = self.client.get(
+            self.url,
+            [
+                ("q", "KeepQuery"),
+                ("category", str(cat_b.id)),
+                ("event", str(event_b.id)),
+                ("tag", str(tag_b.id)),
+            ],
+        )
+        last_chip = next(
+            chip
+            for chip in last_category.context["active_filter_chips"]
+            if chip["kind"] == "category"
+        )
+        cleared = self.client.get(f"{self.url}{last_chip['remove_href_suffix']}")
+        self.assertEqual(cleared.context["advanced_filter_category_ids"], ())
+        self.assertEqual(cleared.context["advanced_filter_event_ids"], (event_b.id,))
+        self.assertEqual(cleared.context["advanced_filter_tag_ids"], (tag_b.id,))
+        self.assertEqual(cleared.context["q"], "KeepQuery")
+        self.assertFalse(
+            any(
+                chip["kind"] == "category"
+                for chip in cleared.context["active_filter_chips"]
+            )
+        )
+
+    def test_every_chip_remove_control_drops_only_its_filter(self):
+        person = Person.objects.create(name="Remove All Person")
+        cat = ArchiveCategory.objects.create(name="Remove Cat", slug="remove-cat")
+        event = ArchiveEvent.objects.create(name="Remove Event", slug="remove-event")
+        tag = _create_tag(name="Remove Tag")
+        item = _public_manual("RemoveQuery item", author_name="Remove Author")
+        update_archive_item_discovery_metadata(
+            item,
+            category_names=["Remove Cat"],
+            event_names=["Remove Event"],
+            tag_names=["Remove Tag"],
+        )
+        ArchiveItemPerson.objects.create(archive_item=item, person=person)
+        params = {
+            "q": "RemoveQuery",
+            "author": str(_author_id(item)),
+            "category": str(cat.id),
+            "event": str(event.id),
+            "tag": str(tag.id),
+            "person": str(person.id),
+            "entity": "999999",
+            "year": "1950",
+            "year_to": "1960",
+            "item_type": "photo",
+            "per_page": "24",
+        }
+        removed_params = {
+            kind: {kind}
+            for kind in ("q", "author", "category", "event", "tag", "person", "entity")
+        }
+        removed_params["year"] = {"year", "year_to"}
+
+        resp = self.client.get(self.url, params)
+        chips = resp.context["active_filter_chips"]
+        self.assertEqual({chip["kind"] for chip in chips}, set(removed_params))
+        html = resp.content.decode("utf-8")
+        controls = [
+            (unescape(href), unescape(label))
+            for href, label in re.findall(
+                r'class="filter-chip__remove"\s+href="([^"]*)"\s+aria-label="([^"]*)"',
+                html,
+            )
+        ]
+        self.assertEqual(len(controls), len(chips))
+
+        for chip, (href, label) in zip(chips, controls, strict=True):
+            with self.subTest(kind=chip["kind"]):
+                self.assertEqual(href, f"{self.url}{chip['remove_href_suffix']}")
+                self.assertEqual(label, chip["remove_aria_label"])
+                self.assertIn(str(chip["value"]), label)
+                parsed = parse_qs(href.partition("?")[2])
+                expected = {
+                    key: [value]
+                    for key, value in params.items()
+                    if key not in removed_params[chip["kind"]]
+                }
+                if chip["kind"] == "person":
+                    expected["advanced"] = ["1"]
+                self.assertEqual(parsed, expected)
+
+                removed = self.client.get(href)
+                self.assertEqual(removed.status_code, 200)
+                remaining = {c["kind"] for c in removed.context["active_filter_chips"]}
+                self.assertEqual(remaining, set(removed_params) - {chip["kind"]})
+                removed_html = removed.content.decode("utf-8")
+                self.assertEqual(
+                    removed_html.count('class="filter-chip__remove"'), len(remaining)
+                )
+                self.assertEqual(removed.context["q"], expected.get("q", [""])[0])
+                self.assertIn(f'value="{removed.context["q"]}"', removed_html)
+                if chip["kind"] not in ("q", "person"):
+                    self.assertNotIn(f'name="{chip["kind"]}"', removed_html)
+                    self.assertIn('name="person"', removed_html)
 
     def test_person_chip_html_query_count_does_not_scale_with_selected_people(self):
         few_item = _public_manual("Chip query few")
@@ -1692,9 +1889,11 @@ class ArchivePersonFilterChipCssTests(SimpleTestCase):
             / "app.css"
         )
         text = css.read_text(encoding="utf-8")
-        start = text.index(".filter-chip--person {")
+        start = text.index(".filter-chip--removable {")
         end = text.index(".archive-search-results-count {")
         person_chip_css = text[start:end]
+        self.assertIn("max-inline-size: 100%;", person_chip_css)
+        self.assertIn("overflow-wrap: anywhere;", person_chip_css)
         self.assertIn("padding-inline:", person_chip_css)
         self.assertIn("padding-block:", person_chip_css)
         self.assertIn("min-inline-size: 2.75rem", person_chip_css)
