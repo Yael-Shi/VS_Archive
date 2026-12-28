@@ -325,7 +325,7 @@ class PhotoArchiveDisplayDetailTests(TestCase):
         self.assertContains(resp, "Jerusalem")
         self.assertContains(resp, "הקשר / נסיבות:")
         self.assertContains(resp, "Summer outing")
-        self.assertContains(resp, "נוכחים:")
+        self.assertContains(resp, "מופיעים נוספים:")
         self.assertNotContains(resp, "נוכחים בתמונה:")
         self.assertContains(resp, "Grandpa, Grandma")
         self.assertContains(resp, "הערות נוספות:")

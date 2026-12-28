@@ -708,16 +708,40 @@ class PhotoPublicGalleryTests(TestCase):
         self.assertIn(outsider_href, related_block)
 
     def test_per_photo_dates_render_with_archive_formatting(self):
+        import re
+
+        def rendered_photo_dates(response):
+            self.assertEqual(response.status_code, 200)
+            html = response.content.decode()
+
+            facts = re.search(
+                r'<div class="archive-detail-photo-facts">\s*'
+                r'((?:<div class="archive-detail-meta-row">.*?</div>\s*)*)'
+                r'</div>',
+                html,
+                flags=re.DOTALL,
+            )
+            if facts is None:
+                return []
+
+            return re.findall(
+                r'<strong class="archive-detail-meta-label">תאריך:</strong>\s*'
+                r'<span class="archive-detail-meta-value">([^<]*)</span>',
+                facts.group(1),
+            )
+
         album = self._detail()
-        self.assertNotContains(album, "תאריך התמונה:")
+        self.assertEqual(rendered_photo_dates(album), [])
+
         resp = self._detail(photo=self.p1.id)
-        self.assertContains(resp, "תאריך התמונה:")
-        self.assertContains(resp, "1950")
+        self.assertEqual(rendered_photo_dates(resp), ["1950"])
+
         second = self._detail(photo=self.p2.id)
-        self.assertContains(second, "06/1951")
+        self.assertEqual(rendered_photo_dates(second), ["06/1951"])
         self.assertNotContains(second, "1950")
+
         third = self._detail(photo=self.p3.id)
-        self.assertNotContains(third, "תאריך התמונה:")
+        self.assertEqual(rendered_photo_dates(third), [])
 
     def test_pending_failed_and_empty_key_are_excluded_from_gallery(self):
         photos = public_renderable_photo_contents(self.item)

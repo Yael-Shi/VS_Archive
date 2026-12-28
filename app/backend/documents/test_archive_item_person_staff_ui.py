@@ -1098,7 +1098,7 @@ class ArchiveItemPersonStaffUiTests(ArchiveItemPersonStaffUiHarness, TestCase):
         self.assertEqual(photo_detail.status_code, 200)
         for resp in (list_resp, manual_detail):
             self.assertNotContains(resp, 'name="archive_item_person_ids"')
-            self.assertNotContains(resp, PHOTO_ARCHIVE_ITEM_PEOPLE_HEADING)
+            self.assertContains(resp, PHOTO_ARCHIVE_ITEM_PEOPLE_HEADING)
             self.assertNotContains(resp, "אנשים קשורים לפריט זה")
         self.assertNotContains(photo_detail, 'name="archive_item_person_ids"')
         self.assertNotContains(photo_detail, "אנשים קשורים לפריט זה")

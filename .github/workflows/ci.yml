@@ -42,6 +42,12 @@ jobs:
 
       # Test-only bucket name; no production AWS credentials.
       UPLOADS_BUCKET_NAME: "test-bucket"
+      # Dummy credentials for local URL signing only.
+      AWS_ACCESS_KEY_ID: "ci-signing-only"
+      AWS_SECRET_ACCESS_KEY: "ci-signing-only"
+      AWS_SHARED_CREDENTIALS_FILE: "/dev/null"
+      AWS_CONFIG_FILE: "/dev/null"
+      VS_ARCHIVE_TEST_BLOCK_AWS_HTTP: "1"
       AWS_EC2_METADATA_DISABLED: "true"
 
     steps:
