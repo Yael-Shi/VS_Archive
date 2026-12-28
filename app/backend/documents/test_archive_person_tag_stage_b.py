@@ -80,6 +80,13 @@ def _titles(response) -> set[str]:
     return {item.title for item in response.context["items"]}
 
 
+def _person_page_titles(response) -> set[str]:
+    cards = list(response.context["related_browse_cards"]) + list(
+        response.context["authored_browse_cards"]
+    )
+    return {card.title for card in cards}
+
+
 def _ids(queryset) -> set[int]:
     return set(queryset.values_list("pk", flat=True))
 
@@ -324,8 +331,10 @@ class ArchivePersonTagStageBAuthorizationAndPhotoPersonTests(TestCase):
 
         resp = self.client.get(browse["Location"])
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(_titles(resp), {"Public mapped person"})
-        self.assertNotIn("Private mapped person", _titles(resp))
+        self.assertEqual(_person_page_titles(resp), {"Public mapped person"})
+        self.assertNotIn("Private mapped person", _person_page_titles(resp))
+        self.assertContains(resp, "Public mapped person")
+        self.assertNotContains(resp, "Private mapped person")
 
     def test_photoperson_only_matches_redirected_person_page_and_filter(self):
         person = _mapped_person()
@@ -355,7 +364,7 @@ class ArchivePersonTagStageBAuthorizationAndPhotoPersonTests(TestCase):
         self.assertEqual(browse["Location"], person_public_page_url(person.id))
         person_page = self.client.get(browse["Location"])
         self.assertEqual(person_page.status_code, 200)
-        self.assertEqual(_titles(person_page), {"PhotoPerson only"})
+        self.assertEqual(_person_page_titles(person_page), {"PhotoPerson only"})
 
         resp = self.client.get(person_archive_filter_url(person.id))
         self.assertEqual(resp.status_code, 200)

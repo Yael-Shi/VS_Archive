@@ -10866,7 +10866,7 @@ class UploadPageTemplateTests(TestCase):
     def test_upload_page_renders_hebrew_date_precision_labels(self):
         resp = self._get_page()
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "דיוק תאריך")
+        self.assertContains(resp, "דיוק בתאריך")
         for label in (
             "ללא תאריך",
             "שנה בלבד",
@@ -11593,7 +11593,7 @@ class NavigationLabelTests(TestCase):
             / "app.css"
         )
         css = css_path.read_text(encoding="utf-8")
-        toolbar_rule_start = css.index(".document-detail-toolbar {")
+        toolbar_rule_start = css.index("\n.document-detail-toolbar {") + 1
         toolbar_rule_end = css.index("}", toolbar_rule_start)
         toolbar_rule = css[toolbar_rule_start:toolbar_rule_end]
         self.assertIn("align-items: flex-start;", toolbar_rule)
@@ -11725,14 +11725,13 @@ class NavigationLabelTests(TestCase):
         staff_nav_rule = css[staff_nav_start : css.index("}", staff_nav_start)]
         self.assertIn("flex-direction: column;", staff_nav_rule)
         self.assertNotIn("staff-document-nav--stack", css)
-        self.assertNotIn(
-            "display: grid",
-            css[
-                css.index(".document-detail-staff-management-actions {") : css.index(
-                    ".document-detail-staff-actions {"
-                )
-            ],
+        management_start = (
+            css.index("\n.document-detail-staff-management-actions {") + 1
         )
+        management_rule = css[management_start : css.index("}", management_start)]
+        self.assertIn("display: flex;", management_rule)
+        self.assertIn("flex-direction: column;", management_rule)
+        self.assertNotIn("display: grid", management_rule)
 
         doc = self._create_document()
         self.client.force_login(self.staff)
@@ -11889,44 +11888,44 @@ class ReviewDetailHierarchyTests(SimpleTestCase):
     """Review detail information hierarchy — presentation helpers (no DB)."""
 
     def test_non_actionable_reason_none_when_pending(self):
-        from documents.views import _review_non_actionable_reason
+        from documents.services.review_detail import review_non_actionable_reason
 
         row = DocumentTextResult(
             status=DocumentTextResult.Status.NEEDS_REVIEW,
             verification_status=DocumentTextResult.VerificationStatus.UNVERIFIED,
             text="שורה",
         )
-        self.assertIsNone(_review_non_actionable_reason(row))
+        self.assertIsNone(review_non_actionable_reason(row))
 
     def test_non_actionable_reason_verified(self):
-        from documents.views import _review_non_actionable_reason
+        from documents.services.review_detail import review_non_actionable_reason
 
         row = DocumentTextResult(
             status=DocumentTextResult.Status.NEEDS_REVIEW,
             verification_status=DocumentTextResult.VerificationStatus.VERIFIED,
             text="שורה",
         )
-        reason = _review_non_actionable_reason(row)
+        reason = review_non_actionable_reason(row)
         self.assertIsNotNone(reason)
         assert reason is not None
         self.assertIn("אושר אנושית", reason)
 
     def test_non_actionable_reason_empty_text(self):
-        from documents.views import _review_non_actionable_reason
+        from documents.services.review_detail import review_non_actionable_reason
 
         row = DocumentTextResult(
             status=DocumentTextResult.Status.NEEDS_REVIEW,
             verification_status=DocumentTextResult.VerificationStatus.UNVERIFIED,
             text="   ",
         )
-        reason = _review_non_actionable_reason(row)
+        reason = review_non_actionable_reason(row)
         self.assertEqual(reason, "אין טקסט זמין לבדיקה.")
 
     def test_result_type_description_hebrew_hebrew_text(self):
-        from documents.views import _review_result_type_description
+        from documents.services.review_detail import review_result_type_description
 
         doc = Document(language=Document.Language.HEBREW)
-        desc = _review_result_type_description(
+        desc = review_result_type_description(
             doc, DocumentTextResult.ResultType.HEBREW_TEXT
         )
         self.assertIn("בדיקה", desc)

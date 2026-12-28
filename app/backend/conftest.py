@@ -23,9 +23,11 @@ Verified Django 6.0.1 / pytest-django ordering used here:
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterator
 from functools import wraps
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -161,3 +163,19 @@ def _ensure_tag_pk_sequence_past_historical_ids(
     request.getfixturevalue("_tag_pk_sequence_ready")
     _install_transaction_testcase_tag_pk_guard()
     yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _block_live_aws_http_in_ci() -> Iterator[None]:
+    """Allow local signing and mocked AWS calls, but prohibit live HTTP."""
+    if os.getenv("VS_ARCHIVE_TEST_BLOCK_AWS_HTTP") != "1":
+        yield
+        return
+
+    with patch(
+        "botocore.httpsession.URLLib3Session.send",
+        side_effect=AssertionError(
+            "Unexpected live AWS HTTP request during isolated tests"
+        ),
+    ):
+        yield
