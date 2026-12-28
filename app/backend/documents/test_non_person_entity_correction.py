@@ -24,6 +24,8 @@ from documents.services.non_person_entity_correction import (
     HOSPITAL_CANONICAL,
     OPERATIONS,
     CorrectionApplyError,
+    CorrectionOperation,
+    HistoricalEntityOperation,
     apply_non_person_entity_corrections,
     dry_run_non_person_entity_corrections,
     effective_entity_for_decision,
@@ -55,15 +57,15 @@ _FACULTY = "הפקולטה לרפואה קסר אל־עיני"
 
 
 def _decision(
-    operation,
+    operation: CorrectionOperation,
     *,
-    entity,
-    source=None,
-    candidate_id=None,
-    opcode=None,
-    final=None,
-    merge=None,
-):
+    entity: NonPersonEntity | None,
+    source: str | None = None,
+    candidate_id: str | None = None,
+    opcode: str | None = None,
+    final: str | None = None,
+    merge: str | None = None,
+) -> ReviewedNonPersonEntityDecision:
     return ReviewedNonPersonEntityDecision.objects.create(
         source=source or operation["source"],
         candidate_id=candidate_id or operation["candidate_id"],
@@ -83,14 +85,14 @@ def _decision(
     )
 
 
-def _entity_from_expected(operation) -> NonPersonEntity:
+def _entity_from_expected(operation: HistoricalEntityOperation) -> NonPersonEntity:
     entity = NonPersonEntity.objects.create(
         canonical_name=operation["expected_result_canonical_name"],
         display_name=operation["expected_result_display_name"],
         entity_type=operation["expected_result_entity_type"],
         entity_subtype=operation["expected_result_entity_subtype"],
     )
-    for name, kind in operation.get("expected_aliases", []):
+    for name, kind in operation["expected_aliases"]:
         NonPersonEntityAlias.objects.create(entity=entity, name=name, kind=kind)
     return entity
 
@@ -98,8 +100,7 @@ def _entity_from_expected(operation) -> NonPersonEntity:
 def _build_historical_registry() -> dict[str, NonPersonEntity]:
     created: dict[str, NonPersonEntity] = {}
     for operation in OPERATIONS:
-        kind = operation["kind"]
-        if kind == "metadata":
+        if operation["kind"] == "metadata":
             entity = _entity_from_expected(operation)
             _decision(operation, entity=entity)
             created[operation["candidate_id"]] = entity
@@ -117,7 +118,7 @@ def _build_historical_registry() -> dict[str, NonPersonEntity]:
             )
             _decision(operation, entity=daher)
             created["EC0520"] = daher
-        elif kind == "retire_duplicate":
+        elif operation["kind"] == "retire_duplicate":
             duplicate = _entity_from_expected(operation)
             survivor = NonPersonEntity.objects.create(
                 canonical_name=operation["survivor_expected_canonical_name"],
@@ -247,20 +248,22 @@ class ManifestTests(TestCase):
         )
         school = ReviewedNonPersonEntityDecision.objects.get(candidate_id="EC0251")
         self.assertIsNone(school.result_entity_id)
+        school_entity = effective_entity_for_decision(school)
+        self.assertIsNotNone(school_entity)
+        if school_entity is None:
+            self.fail("EC0251 correction must resolve to an effective entity")
+        self.assertEqual(school_entity.canonical_name, _SCHOOL)
         self.assertEqual(
-            effective_entity_for_decision(school).canonical_name,
-            _SCHOOL,
-        )
-        self.assertEqual(
-            effective_entity_for_decision(school).entity_subtype,
+            school_entity.entity_subtype,
             NonPersonEntity.EntitySubtype.SCHOOL,
         )
         faculty = ReviewedNonPersonEntityDecision.objects.get(candidate_id="EC0455")
         self.assertEqual(faculty.result_entity_id, created["EC0455"].pk)
-        self.assertEqual(
-            effective_entity_for_decision(faculty).pk,
-            created["EC0225"].pk,
-        )
+        faculty_entity = effective_entity_for_decision(faculty)
+        self.assertIsNotNone(faculty_entity)
+        if faculty_entity is None:
+            self.fail("EC0455 correction must resolve to the faculty survivor")
+        self.assertEqual(faculty_entity.pk, created["EC0225"].pk)
         self.assertTrue(
             NonPersonEntityAlias.objects.filter(
                 entity_id=created["EC0225"].pk,
@@ -270,10 +273,12 @@ class ManifestTests(TestCase):
         )
         daker = ReviewedNonPersonEntityDecision.objects.get(candidate_id="EC0521")
         self.assertEqual(daker.result_entity_id, created["EC0520"].pk)
-        self.assertEqual(
-            effective_entity_for_decision(daker).canonical_name, "דאקר (קהיר)"
-        )
-        self.assertEqual(effective_entity_for_decision(daker).entity_subtype, "")
+        daker_entity = effective_entity_for_decision(daker)
+        self.assertIsNotNone(daker_entity)
+        if daker_entity is None:
+            self.fail("EC0521 correction must resolve to an effective entity")
+        self.assertEqual(daker_entity.canonical_name, "דאקר (קהיר)")
+        self.assertEqual(daker_entity.entity_subtype, "")
         self.assertEqual(NonPersonEntityCorrection.objects.count(), 11)
         self.assertEqual(
             set(
@@ -383,8 +388,12 @@ class ManifestTests(TestCase):
                 for reason in assessment.reasons
             )
         )
-        decision.result_entity.refresh_from_db()
-        self.assertEqual(decision.result_entity.canonical_name, "פרידה (קהיר)")
+        result_entity = decision.result_entity
+        self.assertIsNotNone(result_entity)
+        if result_entity is None:
+            self.fail("EC0019 historical result entity must remain present")
+        result_entity.refresh_from_db()
+        self.assertEqual(result_entity.canonical_name, "פרידה (קהיר)")
 
 
 class ResolutionAndIndexTests(TestCase):
@@ -439,6 +448,9 @@ class ResolutionAndIndexTests(TestCase):
         school = effective_entity_for_decision(
             ReviewedNonPersonEntityDecision.objects.get(candidate_id="EC0251")
         )
+        self.assertIsNotNone(school)
+        if school is None:
+            self.fail("EC0251 correction must resolve to an effective entity")
         item = ArchiveItem.objects.create(
             title="בית ספר",
             item_type=ArchiveItem.ItemType.MANUAL_TEXT,
