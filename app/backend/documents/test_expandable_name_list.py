@@ -226,16 +226,31 @@ class ExpandableNameListTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_archive_cards_do_not_expand(self):
+        from documents.services.archive_item_presentation import (
+            PUBLIC_CARD_NAME_PREVIEW_LIMIT,
+        )
+
         item = _manual("Card names stay plain")
-        for index in range(1, PREVIEW + 2):
+        limit = PUBLIC_CARD_NAME_PREVIEW_LIMIT
+        total = max(PREVIEW + 1, limit + 1)
+
+        for index in range(1, total + 1):
             _link_person(item, _person(f"כרטיס {index:02d}"))
 
         response = self.client.get(reverse("archive-list"))
 
         self.assertEqual(response.status_code, 200)
+        card = next(
+            card for card in response.context["browse_cards"]
+            if card.item.pk == item.pk
+        )
+        self.assertEqual(len(card.person_links), limit)
+        self.assertEqual(card.person_more_count, total - limit)
+
         html = response.content.decode()
         self.assertIn("כרטיס 01", html)
-        self.assertIn("כרטיס 13", html)
+        self.assertNotIn(f"כרטיס {total:02d}", html)
+        self.assertIn(f"ועוד {total - limit}", html)
         self.assertNotIn("ראו עוד", html)
         self.assertNotIn("expandable-name-list", html)
 

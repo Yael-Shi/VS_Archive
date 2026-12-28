@@ -401,7 +401,7 @@ class ArchiveDatePrefixedWidgetRenderTests(SimpleTestCase):
         for name in _DATE_POST_NAMES:
             self.assertIn(name, collector.names)
             self.assertNotIn(f"item_{name}", collector.names)
-        self.assertIn(("date_precision", "דיוק תאריך"), collector.label_fors)
+        self.assertIn(("date_precision", "דיוק בתאריך"), collector.label_fors)
 
     def test_omitted_prefix_matches_empty_prefix(self):
         html = render_archive_date_widget(prefix=None)
