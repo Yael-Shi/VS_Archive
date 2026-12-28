@@ -6,42 +6,128 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vs_archive_ci
+          POSTGRES_USER: ci_user
+          # Disposable test database credentials, never used in production.
+          POSTGRES_PASSWORD: ci-only-postgres-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d vs_archive_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_DEBUG: "0"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,testserver"
+      CSRF_TRUSTED_ORIGINS: "https://testserver"
+
+      DB_NAME: vs_archive_ci
+      DB_USER: ci_user
+      DB_PASSWORD: ci-only-postgres-password
+      DB_HOST: "127.0.0.1"
+      DB_PORT: "5432"
+
+      AWS_EC2_METADATA_DISABLED: "true"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Local check regression tests
+        run: bash scripts/tests/test_local_check.sh
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install Poetry
+      - name: Generate ephemeral Django secret key
         run: |
-          python -m pip install --upgrade pip
-          pip install poetry
+          python -c 'import secrets; print("DJANGO_SECRET_KEY=" + secrets.token_urlsafe(64))' >> "$GITHUB_ENV"
 
-      - name: Configure Poetry
+      - name: Install and configure Poetry
+        id: poetry_setup
         run: |
+          python -m pip install "poetry==2.3.1"
           poetry config virtualenvs.create true
           poetry config virtualenvs.in-project true
 
-      - name: Cache Poetry virtualenvs
-        uses: actions/cache@v4
-        with:
-          path: |
-            app/backend/.venv
-            infra/.venv
-          key: poetry-${{ runner.os }}-${{ hashFiles('**/poetry.lock') }}
+      - name: Backend - Install dependencies
+        id: backend_install
+        working-directory: app/backend
+        run: poetry install --no-interaction --no-root
 
-      - name: Make local_check executable
-        run: chmod +x scripts/local_check.sh
+      - name: Infrastructure - Install dependencies
+        id: infra_install
+        if: ${{ !cancelled() && steps.poetry_setup.outcome == 'success' }}
+        working-directory: infra
+        run: poetry install --no-interaction --no-root
 
-      - name: Run local checks (non-blocking warnings)
-        env:
-          FAIL_ON_WARNINGS: "0"
-        run: |
-          bash scripts/local_check.sh
+      - name: Backend - Django system checks
+        if: ${{ !cancelled() && steps.backend_install.outcome == 'success' }}
+        working-directory: app/backend
+        run: poetry run python manage.py check
+
+      - name: Backend - Pytest
+        if: ${{ !cancelled() && steps.backend_install.outcome == 'success' }}
+        working-directory: app/backend
+        run: poetry run pytest -q
+
+      # Advisory checks until the existing baseline is resolved.
+
+      - name: Backend - Ruff format
+        if: ${{ !cancelled() && steps.backend_install.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: app/backend
+        run: poetry run ruff format --check .
+
+      - name: Backend - Ruff lint
+        if: ${{ !cancelled() && steps.backend_install.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: app/backend
+        run: poetry run ruff check .
+
+      - name: Backend - Pyright
+        if: ${{ !cancelled() && steps.backend_install.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: app/backend
+        run: poetry run pyright
+
+      - name: Backend - Mypy
+        if: ${{ !cancelled() && steps.backend_install.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: app/backend
+        run: poetry run mypy .
+
+      - name: Infrastructure - Ruff format
+        if: ${{ !cancelled() && steps.infra_install.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: infra
+        run: poetry run ruff format --check .
+
+      - name: Infrastructure - Ruff lint
+        if: ${{ !cancelled() && steps.infra_install.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: infra
+        run: poetry run ruff check .
+
+      - name: Infrastructure - Pyright
+        if: ${{ !cancelled() && steps.infra_install.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: infra
+        run: poetry run pyright

@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-FAIL_ON_WARNINGS="${FAIL_ON_WARNINGS:-0}"   # 0 = warnings mode, 1 = strict
+FAIL_ON_WARNINGS="${FAIL_ON_WARNINGS:-0}"
 RUN_SECRETS="${RUN_SECRETS:-0}"
 
 BACKEND_DIR="$ROOT_DIR/app/backend"
@@ -14,118 +14,137 @@ ok()   { printf "✅ %s\n" "$*"; }
 warn() { printf "⚠️  %s\n" "$*"; }
 err()  { printf "❌ %s\n" "$*"; }
 
-need_cmd() { command -v "$1" >/dev/null 2>&1; }
-run_in()   { local dir="$1"; shift; (cd "$dir" && "$@"); }
-
-FAILURES=0
-
-run_warn_step() {
-  local name="$1"; shift
-  log "$name"
-  if "$@"; then
-    ok "$name"
-  else
-    warn "$name (see details above)"
-    [[ "$FAIL_ON_WARNINGS" == "1" ]] && return 1 || return 0
-  fi
+run_in() {
+  local dir="$1"
+  shift
+  (cd "$dir" && "$@")
 }
 
-run_strict_step() {
-  local name="$1"; shift
+FAILURES=0
+WARNINGS=0
+
+run_step() {
+  local severity="$1"
+  local name="$2"
+  shift 2
+
   log "$name"
+
   if "$@"; then
     ok "$name"
-  else
-    err "$name"
-    return 1
+    return 0
   fi
+
+  if [[ "$severity" == "required" || "$FAIL_ON_WARNINGS" == "1" ]]; then
+    FAILURES=$((FAILURES + 1))
+    err "$name (see details above)"
+  else
+    WARNINGS=$((WARNINGS + 1))
+    warn "$name (see details above)"
+  fi
+
+  return 1
+}
+
+run_required_step() {
+  run_step required "$@"
+}
+
+run_advisory_step() {
+  run_step advisory "$@"
 }
 
 maybe_secrets_scan() {
   if [[ "$RUN_SECRETS" != "1" ]]; then
-    warn "Secrets scan skipped (set RUN_SECRETS=1 to enable)"
+    log "Secrets scan disabled (set RUN_SECRETS=1 to enable)"
     return 0
   fi
 
-  if need_cmd gitleaks; then
-    run_warn_step "Secrets scan (gitleaks)" gitleaks detect --source "$ROOT_DIR" --no-git
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    FAILURES=$((FAILURES + 1))
+    err "Secrets scan requested but gitleaks is not installed"
     return 0
   fi
 
-  warn "gitleaks not installed; skipping secrets scan"
-  return 0
+  run_required_step "Secrets scan (gitleaks)" \
+    gitleaks detect --source "$ROOT_DIR" --no-git || :
 }
 
 backend_checks() {
   log "Backend checks: $BACKEND_DIR"
 
-  run_strict_step "Backend: poetry install" \
-    run_in "$BACKEND_DIR" poetry install --no-interaction --no-root || return 1
-
-  if [[ "$FAIL_ON_WARNINGS" == "1" ]]; then
-    run_strict_step "Backend: ruff format --check" \
-      run_in "$BACKEND_DIR" poetry run ruff format --check . || return 1
-    run_strict_step "Backend: ruff check" \
-      run_in "$BACKEND_DIR" poetry run ruff check . || return 1
-  else
-    run_warn_step "Backend: ruff format --check" \
-      run_in "$BACKEND_DIR" poetry run ruff format --check .
-    run_warn_step "Backend: ruff check" \
-      run_in "$BACKEND_DIR" poetry run ruff check .
+  if ! run_required_step "Backend: poetry install" \
+    run_in "$BACKEND_DIR" poetry install --no-interaction --no-root; then
+    warn "Skipping backend checks: dependency installation failed"
+    return 0
   fi
 
-  run_warn_step "Backend: pyright" \
-    run_in "$BACKEND_DIR" poetry run pyright
+  run_required_step "Backend: django check" \
+    run_in "$BACKEND_DIR" poetry run python manage.py check || :
 
-  run_warn_step "Backend: mypy (django-stubs)" \
-    run_in "$BACKEND_DIR" poetry run mypy .
+  run_required_step "Backend: pytest" \
+    run_in "$BACKEND_DIR" poetry run pytest -q || :
 
-  run_warn_step "Backend: pytest" \
-    run_in "$BACKEND_DIR" poetry run pytest -q
+  run_advisory_step "Backend: ruff format --check" \
+    run_in "$BACKEND_DIR" poetry run ruff format --check . || :
 
-  run_warn_step "Backend: django check" \
-    run_in "$BACKEND_DIR" poetry run python manage.py check
+  run_advisory_step "Backend: ruff check" \
+    run_in "$BACKEND_DIR" poetry run ruff check . || :
+
+  run_advisory_step "Backend: pyright" \
+    run_in "$BACKEND_DIR" poetry run pyright || :
+
+  run_advisory_step "Backend: mypy (django-stubs)" \
+    run_in "$BACKEND_DIR" poetry run mypy . || :
 }
 
 infra_checks() {
   log "Infra checks: $INFRA_DIR"
 
-  run_strict_step "Infra: poetry install" \
-    run_in "$INFRA_DIR" poetry install --no-interaction --no-root || return 1
-
-  if [[ "$FAIL_ON_WARNINGS" == "1" ]]; then
-    run_strict_step "Infra: ruff format --check" \
-      run_in "$INFRA_DIR" poetry run ruff format --check . || return 1
-    run_strict_step "Infra: ruff check" \
-      run_in "$INFRA_DIR" poetry run ruff check . || return 1
-  else
-    run_warn_step "Infra: ruff format --check" \
-      run_in "$INFRA_DIR" poetry run ruff format --check .
-    run_warn_step "Infra: ruff check" \
-      run_in "$INFRA_DIR" poetry run ruff check .
+  if ! run_required_step "Infra: poetry install" \
+    run_in "$INFRA_DIR" poetry install --no-interaction --no-root; then
+    warn "Skipping infrastructure checks: dependency installation failed"
+    return 0
   fi
 
-  run_warn_step "Infra: pyright" \
-    run_in "$INFRA_DIR" poetry run pyright
+  run_advisory_step "Infra: ruff format --check" \
+    run_in "$INFRA_DIR" poetry run ruff format --check . || :
+
+  run_advisory_step "Infra: ruff check" \
+    run_in "$INFRA_DIR" poetry run ruff check . || :
+
+  run_advisory_step "Infra: pyright" \
+    run_in "$INFRA_DIR" poetry run pyright || :
 }
+
+if [[ "$FAIL_ON_WARNINGS" != "0" && "$FAIL_ON_WARNINGS" != "1" ]]; then
+  err "FAIL_ON_WARNINGS must be 0 or 1"
+  exit 1
+fi
+
+if [[ "$RUN_SECRETS" != "0" && "$RUN_SECRETS" != "1" ]]; then
+  err "RUN_SECRETS must be 0 or 1"
+  exit 1
+fi
 
 log "Local checks (FAIL_ON_WARNINGS=$FAIL_ON_WARNINGS, RUN_SECRETS=$RUN_SECRETS)"
 
 maybe_secrets_scan
-
-backend_checks || FAILURES=$((FAILURES+1))
-infra_checks   || FAILURES=$((FAILURES+1))
+backend_checks
+infra_checks
 
 log "Summary"
-if [[ "$FAILURES" -eq 0 ]]; then
-  ok "All checks completed"
-  exit 0
-fi
+printf "Failures: %s\nWarnings: %s\n" "$FAILURES" "$WARNINGS"
 
-if [[ "$FAIL_ON_WARNINGS" == "1" ]]; then
-  err "Completed with issues (strict mode)"
+if [[ "$FAILURES" -gt 0 ]]; then
+  err "Checks failed"
   exit 1
 fi
 
-warn "Completed with warnings (non-blocking mode)"
+if [[ "$WARNINGS" -gt 0 ]]; then
+  warn "All required checks passed; advisory checks reported warnings"
+else
+  ok "All checks passed"
+fi
+
 exit 0
