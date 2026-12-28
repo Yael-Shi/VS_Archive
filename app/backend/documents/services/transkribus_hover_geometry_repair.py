@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import Never
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
@@ -115,7 +116,7 @@ class HoverGeometryRepairResult:
     outcome: str
 
 
-def _raise(code: str, message: str) -> None:
+def _raise(code: str, message: str) -> Never:
     raise HoverGeometryRepairError(code, message)
 
 
@@ -225,7 +226,7 @@ def _page_inputs_from_stored_xml(
 def _line_identity(
     *,
     page_index: int,
-    line: TranskribusSnapshotLine | object,
+    line: TranskribusSnapshotLine,
 ) -> tuple[object, ...]:
     return (
         page_index,
