@@ -338,7 +338,7 @@ class ArchiveCardEntityLinkTests(TestCase):
 
     def test_retirement_follow_uses_the_shared_redirect_rule(self):
         active = 4
-        hops = {
+        hops: dict[int, tuple[int | None, ...]] = {
             1: (2,),
             2: (3,),
             5: (6,),

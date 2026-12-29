@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
+from typing import NotRequired, TypedDict
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -159,8 +160,14 @@ def _ocr_item(body: str) -> ArchiveItem:
     return item
 
 
+class _NonPersonEntityCreateFields(TypedDict):
+    canonical_name: str
+    entity_type: str
+    id: NotRequired[int]
+
+
 def _entity(name: str, *, entity_id: int | None = None) -> NonPersonEntity:
-    fields = {
+    fields: _NonPersonEntityCreateFields = {
         "canonical_name": name,
         "entity_type": NonPersonEntity.EntityType.PLACE,
     }

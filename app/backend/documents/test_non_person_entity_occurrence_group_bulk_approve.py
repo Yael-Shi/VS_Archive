@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import TypedDict
 from unittest.mock import patch
 
 from django.contrib.auth.models import Group, User
@@ -66,6 +67,16 @@ APPROVE_URL = "archive-manage-entity-occurrence-group-approve"
 BODY = "ביקור בקהיר אחר הצהריים"
 SURFACE = "קהיר"
 NOTE = "הערה לקבוצה"
+
+
+class _BlockingFlagOptions(TypedDict, total=False):
+    matches: tuple[tuple[str, str], ...]
+    surface: str
+    body: str
+    matched_text: str
+    sha: str
+    ordinal: int
+    prior_event: bool
 
 
 def _entity(name: str) -> NonPersonEntity:
@@ -460,23 +471,27 @@ class GroupBulkApproveTests(TestCase):
         self.assertEqual(self._statuses(rows), [PENDING, PENDING])
 
     def test_each_blocking_flag_hides_submit_and_refuses_post(self):
-        cases = {
-            OCR_VARIANT: dict(
-                matches=((ALIAS, NonPersonEntityAlias.Kind.OCR_VARIANT),)
-            ),
-            SHORT_SURFACE: dict(surface="עיר", body="עיר גדולה", matched_text="עיר"),
-            MULTIPLE_MATCH_METHODS: dict(
-                matches=((CANONICAL, ""), (DISPLAY, "")),
-            ),
-            MULTIPLE_ALIAS_KINDS: dict(
-                matches=(
+        cases: dict[str, _BlockingFlagOptions] = {
+            OCR_VARIANT: {
+                "matches": ((ALIAS, NonPersonEntityAlias.Kind.OCR_VARIANT),),
+            },
+            SHORT_SURFACE: {
+                "surface": "עיר",
+                "body": "עיר גדולה",
+                "matched_text": "עיר",
+            },
+            MULTIPLE_MATCH_METHODS: {
+                "matches": ((CANONICAL, ""), (DISPLAY, "")),
+            },
+            MULTIPLE_ALIAS_KINDS: {
+                "matches": (
                     (ALIAS, NonPersonEntityAlias.Kind.LANGUAGE_VARIANT),
                     (ALIAS, NonPersonEntityAlias.Kind.SPELLING_VARIANT),
                 ),
-            ),
-            SOURCE_STALE: dict(sha="0" * 64),
-            CONTEXT_UNAVAILABLE: dict(ordinal=4),
-            PRIOR_REVIEW_HISTORY: dict(prior_event=True),
+            },
+            SOURCE_STALE: {"sha": "0" * 64},
+            CONTEXT_UNAVAILABLE: {"ordinal": 4},
+            PRIOR_REVIEW_HISTORY: {"prior_event": True},
         }
         self.assertEqual(
             set(cases),

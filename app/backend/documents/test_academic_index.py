@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
+from typing import TypedDict
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
@@ -411,6 +412,13 @@ class AcademicIndexDecisionTests(TestCase):
         )
 
 
+class _ApproveItemTopicConflictKwargs(TypedDict, total=False):
+    action: str
+    evidence_note: str
+    specification_sha256: str
+    evidence_kind: str
+
+
 class AcademicIndexOperationKeyTests(TestCase):
     def test_new_key_then_identical_retry_keeps_one_event_and_one_row(self):
         topic = _topic("KEY-T")
@@ -468,61 +476,85 @@ class AcademicIndexOperationKeyTests(TestCase):
         )
         events = AcademicIndexDecisionEvent.objects.count()
         rows = ArchiveItemTopicAssociation.objects.count()
-        conflicts = [
-            {
-                "archive_item": other_item,
-                "topic": topic,
-                "relevance": ArchiveItemTopicAssociation.Relevance.CENTRAL,
-                "action": AcademicIndexDecisionEvent.Action.APPROVE,
-                "evidence_note": "original",
-            },
-            {
-                "archive_item": item,
-                "topic": other_topic,
-                "relevance": ArchiveItemTopicAssociation.Relevance.CENTRAL,
-                "action": AcademicIndexDecisionEvent.Action.APPROVE,
-                "evidence_note": "original",
-            },
-            {
-                "archive_item": item,
-                "topic": topic,
-                "relevance": ArchiveItemTopicAssociation.Relevance.CENTRAL,
-                "action": AcademicIndexDecisionEvent.Action.IMPORT,
-                "evidence_note": "original",
-                "specification_sha256": _SHA,
-            },
-            {
-                "archive_item": item,
-                "topic": topic,
-                "relevance": ArchiveItemTopicAssociation.Relevance.SECONDARY,
-                "action": AcademicIndexDecisionEvent.Action.APPROVE,
-                "evidence_note": "original",
-            },
-            {
-                "archive_item": item,
-                "topic": topic,
-                "relevance": ArchiveItemTopicAssociation.Relevance.CENTRAL,
-                "action": AcademicIndexDecisionEvent.Action.APPROVE,
-                "evidence_note": "changed",
-            },
-            {
-                "archive_item": item,
-                "topic": topic,
-                "relevance": ArchiveItemTopicAssociation.Relevance.CENTRAL,
-                "action": AcademicIndexDecisionEvent.Action.APPROVE,
-                "evidence_note": "original",
-                "evidence_kind": AcademicIndexDecisionEvent.EvidenceKind.ORIGINAL_IMAGE,
-            },
+        conflicts: list[
+            tuple[
+                ArchiveItem,
+                AcademicTopic,
+                str,
+                _ApproveItemTopicConflictKwargs,
+            ]
+        ] = [
+            (
+                other_item,
+                topic,
+                ArchiveItemTopicAssociation.Relevance.CENTRAL,
+                {
+                    "action": AcademicIndexDecisionEvent.Action.APPROVE,
+                    "evidence_note": "original",
+                },
+            ),
+            (
+                item,
+                other_topic,
+                ArchiveItemTopicAssociation.Relevance.CENTRAL,
+                {
+                    "action": AcademicIndexDecisionEvent.Action.APPROVE,
+                    "evidence_note": "original",
+                },
+            ),
+            (
+                item,
+                topic,
+                ArchiveItemTopicAssociation.Relevance.CENTRAL,
+                {
+                    "action": AcademicIndexDecisionEvent.Action.IMPORT,
+                    "evidence_note": "original",
+                    "specification_sha256": _SHA,
+                },
+            ),
+            (
+                item,
+                topic,
+                ArchiveItemTopicAssociation.Relevance.SECONDARY,
+                {
+                    "action": AcademicIndexDecisionEvent.Action.APPROVE,
+                    "evidence_note": "original",
+                },
+            ),
+            (
+                item,
+                topic,
+                ArchiveItemTopicAssociation.Relevance.CENTRAL,
+                {
+                    "action": AcademicIndexDecisionEvent.Action.APPROVE,
+                    "evidence_note": "changed",
+                },
+            ),
+            (
+                item,
+                topic,
+                ArchiveItemTopicAssociation.Relevance.CENTRAL,
+                {
+                    "action": AcademicIndexDecisionEvent.Action.APPROVE,
+                    "evidence_note": "original",
+                    "evidence_kind": AcademicIndexDecisionEvent.EvidenceKind.ORIGINAL_IMAGE,
+                },
+            ),
         ]
-        for conflict in conflicts:
+        for (
+            conflict_item,
+            conflict_topic,
+            conflict_relevance,
+            conflict_kwargs,
+        ) in conflicts:
             with self.assertRaises(ValidationError):
                 academic_index.approve_item_topic(
-                    conflict.pop("archive_item"),
-                    conflict.pop("topic"),
-                    conflict.pop("relevance"),
+                    conflict_item,
+                    conflict_topic,
+                    conflict_relevance,
                     operation_key="shared",
                     batch_id="01",
-                    **conflict,
+                    **conflict_kwargs,
                 )
         self.assertEqual(AcademicIndexDecisionEvent.objects.count(), events)
         self.assertEqual(ArchiveItemTopicAssociation.objects.count(), rows)
