@@ -99,8 +99,13 @@ class PolygonNormalizationParserTests(TestCase):
         self.assertEqual(v1.lines[0].polygon_points[0], (3001.0, 1219.0))
         self.assertTrue(v2.lines[0].coords_valid)
         self.assertEqual(v2.lines[0].polygon_points[0], (3000.0, 1219.0))
-        self.assertEqual(v2.lines[0].bbox.min_x, 10.0)
-        self.assertEqual(v2.lines[0].bbox.max_x, 3000.0)
+        bbox = v2.lines[0].bbox
+        if bbox is None:
+            self.fail(
+                "Expected parser v2 clamped coordinates to produce a bounding box"
+            )
+        self.assertEqual(bbox.min_x, 10.0)
+        self.assertEqual(bbox.max_x, 3000.0)
         self.assertEqual(v2.page_geometry_capability, "VERIFIED")
         self.assertEqual(v2.canonical_text, v1.canonical_text)
         self.assertEqual(v2.lines[0].char_start, v1.lines[0].char_start)

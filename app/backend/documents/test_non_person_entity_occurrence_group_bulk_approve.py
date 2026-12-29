@@ -669,7 +669,10 @@ class GroupBulkApproveTests(TestCase):
             )
         detail = self.client.get(reverse(GROUP, kwargs={"group_id": group.group_id}))
 
-        self.assertIsNotNone(preview)
+        if preview is None:
+            self.fail(
+                "Expected a pending occurrence group to produce an approve preview"
+            )
         self.assertEqual(len(preview.members), count)
         self.assertEqual(preview.members[-1].candidate_id, last.pk)
         self.assertEqual(windows.call_count, 0)

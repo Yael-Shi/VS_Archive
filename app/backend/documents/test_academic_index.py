@@ -376,7 +376,15 @@ class AcademicIndexDecisionTests(TestCase):
         )
         self.assertTrue(first.created)
         self.assertFalse(second.created)
-        self.assertEqual(first.event.pk, second.event.pk)
+        first_event = first.event
+        second_event = second.event
+        if first_event is None:
+            self.fail("Expected the first approval to persist a decision event")
+        if second_event is None:
+            self.fail(
+                "Expected the repeated operation key to return the original event"
+            )
+        self.assertEqual(first_event.pk, second_event.pk)
         self.assertEqual(AcademicIndexDecisionEvent.objects.count(), 1)
         self.assertEqual(AcademicTopicRelation.objects.count(), 1)
 
@@ -423,10 +431,13 @@ class AcademicIndexOperationKeyTests(TestCase):
             **kwargs,
         )
         self.assertTrue(first.created)
+        first_event = first.event
+        if first_event is None:
+            self.fail("Expected the first keyed approval to persist a decision event")
         self.assertEqual(
-            first.event.snapshot["request"]["operation"], "approve_item_topic"
+            first_event.snapshot["request"]["operation"], "approve_item_topic"
         )
-        self.assertEqual(first.event.snapshot["request"]["archive_item_id"], item.pk)
+        self.assertEqual(first_event.snapshot["request"]["archive_item_id"], item.pk)
         second = academic_index.approve_item_topic(
             item,
             topic,
@@ -434,7 +445,10 @@ class AcademicIndexOperationKeyTests(TestCase):
             **kwargs,
         )
         self.assertFalse(second.created)
-        self.assertEqual(first.event.pk, second.event.pk)
+        second_event = second.event
+        if second_event is None:
+            self.fail("Expected the identical retry to return the original event")
+        self.assertEqual(first_event.pk, second_event.pk)
         self.assertEqual(AcademicIndexDecisionEvent.objects.count(), before_events + 1)
         self.assertEqual(ArchiveItemTopicAssociation.objects.count(), before_rows + 1)
 
@@ -546,11 +560,19 @@ class AcademicIndexOperationKeyTests(TestCase):
             operation_key="sym",
             evidence_note="pair",
         )
-        self.assertEqual(first.event.pk, second.event.pk)
+        first_event = first.event
+        second_event = second.event
+        if first_event is None:
+            self.fail("Expected the first related approval to persist a decision event")
+        if second_event is None:
+            self.fail(
+                "Expected the reversed related retry to return the original event"
+            )
+        self.assertEqual(first_event.pk, second_event.pk)
         self.assertFalse(second.created)
         self.assertEqual(AcademicTopicRelation.objects.count(), 1)
         self.assertEqual(AcademicIndexDecisionEvent.objects.count(), 1)
-        stored = first.event.snapshot["request"]
+        stored = first_event.snapshot["request"]
         low = AcademicTopic.objects.get(stable_key=stored["topic_low_stable_key"])
         high = AcademicTopic.objects.get(stable_key=stored["topic_high_stable_key"])
         self.assertLess(low.pk, high.pk)
@@ -586,7 +608,15 @@ class AcademicIndexOperationKeyTests(TestCase):
             operation_key="retry-after-failure",
         )
         self.assertFalse(repeated.created)
-        self.assertEqual(repeated.event.pk, written.event.pk)
+        written_event = written.event
+        repeated_event = repeated.event
+        if written_event is None:
+            self.fail("Expected the retry after failure to persist a decision event")
+        if repeated_event is None:
+            self.fail(
+                "Expected the repeated operation key to return the original event"
+            )
+        self.assertEqual(repeated_event.pk, written_event.pk)
 
 
 class AcademicIndexOperationKeyConcurrencyTests(TransactionTestCase):
@@ -607,7 +637,13 @@ class AcademicIndexOperationKeyConcurrencyTests(TransactionTestCase):
                     operation_key="conc-same",
                     evidence_note="same",
                 )
-                event_ids.append(result.event.pk)
+                event = result.event
+                if event is None:
+                    self.fail(
+                        "Expected a concurrent identical key to persist a "
+                        "decision event"
+                    )
+                event_ids.append(event.pk)
             except Exception as exc:  # pragma: no cover - assertion below reports it
                 errors.append(repr(exc))
             finally:

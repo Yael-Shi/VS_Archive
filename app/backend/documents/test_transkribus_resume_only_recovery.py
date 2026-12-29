@@ -346,7 +346,11 @@ class StaffResumeOnlyRecoveryTests(TestCase):
             ).exists()
         )
         assoc = get_run_automatic_snapshot_association(run)
-        self.assertIsNotNone(assoc)
+        if assoc is None:
+            self.fail(
+                "Expected already-done recovery to keep the automatic snapshot "
+                "association"
+            )
         self.assertEqual(assoc.snapshot.pages.count(), PAGE_COUNT)
         self.assertEqual(
             DocumentTextResult.objects.filter(
@@ -555,9 +559,13 @@ class StaffResumeOnlyRecoveryTests(TestCase):
         self.assertIsNone(request.lease_token)
         self.assertEqual(run.status, TranskribusRun.Status.SUCCEEDED)
         self.assertEqual(document.processing_state_user, Document.ProcessingState.READY)
-        self.assertEqual(
-            get_run_automatic_snapshot_association(run).snapshot_id, snap.pk
-        )
+        assoc = get_run_automatic_snapshot_association(run)
+        if assoc is None:
+            self.fail(
+                "Expected successful recovery to associate the run with the "
+                "READY snapshot"
+            )
+        self.assertEqual(assoc.snapshot_id, snap.pk)
 
         self.assertEqual(failed_source.pk, failed_source_id)
         self.assertEqual(failed_hebrew.pk, failed_hebrew_id)
@@ -827,9 +835,13 @@ class StaffResumeOnlyRecoveryTests(TestCase):
             DocumentTextResult.objects.filter(document=document, engine=ENGINE).exists()
         )
         # Pre-existing association remains; local-success TX rolled back.
-        self.assertEqual(
-            get_run_automatic_snapshot_association(run).snapshot_id, snap.pk
-        )
+        assoc = get_run_automatic_snapshot_association(run)
+        if assoc is None:
+            self.fail(
+                "Expected the pre-existing automatic snapshot association to "
+                "remain after rollback"
+            )
+        self.assertEqual(assoc.snapshot_id, snap.pk)
         self.assertEqual(
             DocumentTextResult.objects.filter(
                 document=document, status=DocumentTextResult.Status.FAILED
@@ -997,7 +1009,11 @@ class StaffResumeOnlyConcurrencyTests(TransactionTestCase):
         self.assertNotEqual(
             request.status, ProcessDocumentRequest.Status.RECOVERY_REQUIRED
         )
-        self.assertIsNotNone(assoc)
+        if assoc is None:
+            self.fail(
+                "Expected the contended recovery to leave an automatic snapshot "
+                "association"
+            )
         self.assertEqual(assoc.snapshot_id, snap.pk)
 
         if request.status == ProcessDocumentRequest.Status.COMPLETED:
