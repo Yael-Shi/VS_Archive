@@ -91,7 +91,7 @@ ALIAS_REVIEW_CLOSED_STATUS = (
     "No unresolved alias decisions remain. All alias-review items are "
     "user-approved or explicitly excluded as of 2026-10-05."
 )
-EXPECTED_DECISION_COUNTS = {
+EXPECTED_DECISION_COUNTS: dict[str, int] = {
     ReviewedNonPersonEntityDecision.Decision.APPROVE: 70,
     ReviewedNonPersonEntityDecision.Decision.MERGE: 28,
     ReviewedNonPersonEntityDecision.Decision.SKIP: 8,
@@ -105,7 +105,7 @@ SECOND_CONTRACT_SHA256 = (
 )
 SECOND_CONTRACT_FINAL_SHEET_NAME = "FINAL_RECON_2026-10-11"
 SECOND_CONTRACT_ROW_COUNT = 123
-SECOND_CONTRACT_DECISION_COUNTS = MappingProxyType(
+SECOND_CONTRACT_DECISION_COUNTS: Mapping[str, int] = MappingProxyType(
     {
         ReviewedNonPersonEntityDecision.Decision.APPROVE: 83,
         ReviewedNonPersonEntityDecision.Decision.MERGE: 27,
@@ -123,7 +123,7 @@ THIRD_CONTRACT_SHA256 = (
 )
 THIRD_CONTRACT_FINAL_SHEET_NAME = "FINAL_RECON_2026-10-12"
 THIRD_CONTRACT_ROW_COUNT = 443
-THIRD_CONTRACT_DECISION_COUNTS = MappingProxyType(
+THIRD_CONTRACT_DECISION_COUNTS: Mapping[str, int] = MappingProxyType(
     {
         ReviewedNonPersonEntityDecision.Decision.APPROVE: 404,
         ReviewedNonPersonEntityDecision.Decision.MERGE: 28,
@@ -141,7 +141,7 @@ FOURTH_CONTRACT_SHA256 = (
 )
 FOURTH_CONTRACT_FINAL_SHEET_NAME = "FINAL_RECON_2026-10-12_v4"
 FOURTH_CONTRACT_ROW_COUNT = 100
-FOURTH_CONTRACT_DECISION_COUNTS = MappingProxyType(
+FOURTH_CONTRACT_DECISION_COUNTS: Mapping[str, int] = MappingProxyType(
     {
         ReviewedNonPersonEntityDecision.Decision.APPROVE: 99,
         ReviewedNonPersonEntityDecision.Decision.MERGE: 1,
@@ -159,7 +159,7 @@ FIFTH_CONTRACT_SHA256 = (
 )
 FIFTH_CONTRACT_FINAL_SHEET_NAME = "FINAL_RECON_2026-10-14"
 FIFTH_CONTRACT_ROW_COUNT = 67
-FIFTH_CONTRACT_DECISION_COUNTS = MappingProxyType(
+FIFTH_CONTRACT_DECISION_COUNTS: Mapping[str, int] = MappingProxyType(
     {
         ReviewedNonPersonEntityDecision.Decision.APPROVE: 30,
         ReviewedNonPersonEntityDecision.Decision.MERGE: 35,
@@ -177,7 +177,7 @@ SIXTH_CONTRACT_SHA256 = (
 )
 SIXTH_CONTRACT_FINAL_SHEET_NAME = "FINAL_RECON_2026-10-15"
 SIXTH_CONTRACT_ROW_COUNT = 25
-SIXTH_CONTRACT_DECISION_COUNTS = MappingProxyType(
+SIXTH_CONTRACT_DECISION_COUNTS: Mapping[str, int] = MappingProxyType(
     {
         ReviewedNonPersonEntityDecision.Decision.APPROVE: 16,
         ReviewedNonPersonEntityDecision.Decision.MERGE: 2,
