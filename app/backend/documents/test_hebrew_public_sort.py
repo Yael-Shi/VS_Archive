@@ -20,7 +20,9 @@ class HebrewPublicSortKeyTests(SimpleTestCase):
             ["אבא", "(בני)", "ץפת", "  צפת  ", "תמר", "Zebra", "école"],
         )
         self.assertEqual(hebrew_public_sort_key("ץפת"), hebrew_public_sort_key("צפת"))
-        self.assertEqual(hebrew_public_sort_key("צפת"), hebrew_public_sort_key("  צפת  "))
+        self.assertEqual(
+            hebrew_public_sort_key("צפת"), hebrew_public_sort_key("  צפת  ")
+        )
 
     def test_long_dashes_fold_and_maqaf_stays(self):
         self.assertEqual(fold_long_dashes("א\u2013ב\u2014ג־ד"), "א-ב-ג־ד")

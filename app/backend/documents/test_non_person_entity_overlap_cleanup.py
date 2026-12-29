@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from io import StringIO
+from typing import TypedDict
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -24,7 +26,10 @@ from documents.models import (
     NonPersonEntityOccurrenceProposal,
     NonPersonEntityOccurrenceReviewEvent,
 )
-from documents.services.non_person_entity_detector import _AcceptedHit
+from documents.services.non_person_entity_detector import (
+    DetectionReason,
+    _AcceptedHit,
+)
 from documents.services.non_person_entity_occurrence_review import (
     StaleSourceReviewError,
     _read_authoritative_text,
@@ -50,6 +55,13 @@ REMOVED = NonPersonEntityOccurrenceCandidate.Status.REMOVED
 REJECT_ACTION = NonPersonEntityOccurrenceReviewEvent.Action.REJECT
 CANONICAL = NonPersonEntityOccurrenceCandidateMatch.Method.CANONICAL_NAME
 COMMAND = "cleanup_non_person_overlap_candidates"
+
+
+class _AcceptedHitSharedKwargs(TypedDict):
+    matched_text: str
+    original_start: int
+    original_end: int
+    reasons_by_entity: Mapping[int, tuple[DetectionReason, ...]]
 
 
 def _place(name: str, subtype: str) -> NonPersonEntity:
@@ -604,7 +616,7 @@ class OverlapCleanupTests(TestCase):
         self.assertEqual(report.not_contained, 1)
 
     def test_equal_original_span_is_not_eligible(self):
-        shared = {
+        shared: _AcceptedHitSharedKwargs = {
             "matched_text": "a",
             "original_start": 0,
             "original_end": 1,

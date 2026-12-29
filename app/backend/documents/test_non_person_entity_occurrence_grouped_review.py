@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from unittest.mock import patch
 
 from django.contrib.auth.models import Group, User
@@ -599,10 +600,18 @@ class GroupedOccurrenceReviewTests(TestCase):
         )
         self.client.force_login(staff)
 
-        page = self.client.get(reverse(GROUPS), {"q": "קהיר", "entity": cairo.pk})
+        page_params: Mapping[str, str | int] = {
+            "q": "קהיר",
+            "entity": cairo.pk,
+        }
+        kind_params: Mapping[str, str | int] = {
+            "entity": cairo.pk,
+            "text_kind": OCR,
+        }
+        page = self.client.get(reverse(GROUPS), page_params)
         kind = self.client.get(
             reverse(GROUPS),
-            {"entity": cairo.pk, "text_kind": OCR},
+            kind_params,
         )
         risk = self.client.get(reverse(GROUPS), {"risk": "none"})
         flagged = self.client.get(reverse(GROUPS), {"risk": OCR_VARIANT})

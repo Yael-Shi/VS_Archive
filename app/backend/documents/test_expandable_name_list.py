@@ -241,8 +241,7 @@ class ExpandableNameListTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         card = next(
-            card for card in response.context["browse_cards"]
-            if card.item.pk == item.pk
+            card for card in response.context["browse_cards"] if card.item.pk == item.pk
         )
         self.assertEqual(len(card.person_links), limit)
         self.assertEqual(card.person_more_count, total - limit)

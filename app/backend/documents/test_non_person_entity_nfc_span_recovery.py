@@ -176,18 +176,18 @@ class AlreadyNfcCompatibilityTests(SimpleTestCase):
                 _assert_same_discovery(self, text, surface)
 
     def test_token_boundary_ordinals_and_accepted_hits_stay(self):
-        cases = [
-            ("לבון ואז בון", "בון", (2, "בון")),
-            ("בון ואז לבון ואז בון", "בון", (1, "בון"), (3, "בון")),
-            ("במוסקי מוסקי", "מוסקי", (2, "מוסקי")),
+        cases: list[tuple[str, str, tuple[tuple[int, str], ...]]] = [
+            ("לבון ואז בון", "בון", ((2, "בון"),)),
+            ("בון ואז לבון ואז בון", "בון", ((1, "בון"), (3, "בון"))),
+            ("במוסקי מוסקי", "מוסקי", ((2, "מוסקי"),)),
         ]
-        for text, surface, *accepted in cases:
+        for text, surface, accepted in cases:
             with self.subTest(text=text):
                 located = locate_surface_occurrences(text, surface)
                 assert located.occurrences is not None
                 self.assertEqual(
                     _bounded_surface_slices(text, surface),
-                    tuple(accepted),
+                    accepted,
                 )
                 for ordinal, matched in accepted:
                     found = located.occurrences[ordinal - 1]

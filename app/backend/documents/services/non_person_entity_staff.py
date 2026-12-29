@@ -51,7 +51,7 @@ STALE_OCCURRENCE_STATUS = "אינו תואם לטקסט המוצג"
 
 _NAME_MAX_LENGTH = 255
 
-_ALIAS_KIND_LABELS = {
+_ALIAS_KIND_LABELS: dict[str, str] = {
     NonPersonEntityAlias.Kind.LANGUAGE_VARIANT: "שם בשפה אחרת",
     NonPersonEntityAlias.Kind.OCR_VARIANT: "וריאנט זיהוי טקסט",
     NonPersonEntityAlias.Kind.SPELLING_VARIANT: "וריאנט כתיב",
@@ -60,7 +60,7 @@ _ALIAS_KIND_LABELS = {
     NonPersonEntityAlias.Kind.CURRENT_NAME: "שם נוכחי",
 }
 
-_TEXT_KIND_LABELS = {
+_TEXT_KIND_LABELS: dict[str, str] = {
     ArchiveItemEntityOccurrence.TextKind.MANUAL_TEXT: "טקסט ידני",
     ArchiveItemEntityOccurrence.TextKind.OCR_TRANSCRIPTION: "תעתיק",
 }
@@ -147,11 +147,15 @@ def staff_entity_index_queryset(
     only when the value is a known choice.
     """
 
-    entities = exclude_retired_entities(NonPersonEntity.objects).annotate(
-        public_sort_name=_public_sort_name(),
-        alias_count=Count("aliases", distinct=True),
-        stored_occurrence_count=Count("archive_item_occurrences", distinct=True),
-    ).order_by("public_sort_name", "pk")
+    entities = (
+        exclude_retired_entities(NonPersonEntity.objects)
+        .annotate(
+            public_sort_name=_public_sort_name(),
+            alias_count=Count("aliases", distinct=True),
+            stored_occurrence_count=Count("archive_item_occurrences", distinct=True),
+        )
+        .order_by("public_sort_name", "pk")
+    )
     cleaned = (search_query or "").strip()
     if cleaned:
         alias_match = Exists(

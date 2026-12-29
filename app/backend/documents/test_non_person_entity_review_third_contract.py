@@ -517,8 +517,11 @@ class ThirdContractApplyTests(TestCase):
             self.assertEqual(v6_merge.result_entity_id, carried["EC0013"].pk)
             self.assertEqual(second_merge.result_entity_id, carried["EC0313"].pk)
             self.assertNotEqual(new_merge.result_entity_id, carried["EC0013"].pk)
+            result_entity = new_merge.result_entity
+            if result_entity is None:
+                self.fail("Expected the newly applied merge to store a result entity")
             self.assertEqual(
-                new_merge.result_entity.canonical_name,
+                result_entity.canonical_name,
                 "canonical-EC9000",
             )
             self.assertEqual(NonPersonEntity.objects.count(), before[0] + 395)

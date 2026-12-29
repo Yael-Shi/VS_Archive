@@ -800,9 +800,7 @@ def analyze_page_xml_geometry(
         negative_or_outside_coordinates=negative_or_outside_coordinates,
         bounds_validation_available=bounds_validation_available,
         polygons_normalized_into_bounds=polygons_normalized_into_bounds,
-        polygons_rejected_coordinate_excursion=(
-            polygons_rejected_coordinate_excursion
-        ),
+        polygons_rejected_coordinate_excursion=(polygons_rejected_coordinate_excursion),
         sample_line=sample_line,
     )
 

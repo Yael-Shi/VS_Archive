@@ -274,21 +274,23 @@ class NonPersonEntityReviewApplyTests(TestCase):
             for candidate in first_plan.candidates
             for item in candidate.plan.occurrences
         }
-        self.assertEqual(
-            {
+        actual = set()
+        for row in occurrences:
+            entity = row.entity
+            if entity is None:
+                self.fail("Expected each applied occurrence to be linked to an entity")
+            actual.add(
                 (
                     row.archive_item_id,
                     row.occurrence_ordinal,
-                    row.entity.review_decisions.get(
+                    entity.review_decisions.get(
                         source=DECISION_SOURCE,
                         decision=ReviewedNonPersonEntityDecision.Decision.APPROVE,
                     ).candidate_id,
                     row.matched_text,
                 )
-                for row in occurrences
-            },
-            planned,
-        )
+            )
+        self.assertEqual(actual, planned)
         alias_names = set(NonPersonEntityAlias.objects.values_list("name", flat=True))
         self.assertNotIn("Palestine", alias_names)
         self.assertNotIn("ministère de la propagande", alias_names)

@@ -61,7 +61,9 @@ class AcademicTopic(models.Model):
         super().clean()
         self.preferred_label = (self.preferred_label or "").strip()
         if not self.preferred_label:
-            raise ValidationError({"preferred_label": "A topic requires a preferred label."})
+            raise ValidationError(
+                {"preferred_label": "A topic requires a preferred label."}
+            )
         self.stable_key = (self.stable_key or "").strip()
 
     def save(self, *args, **kwargs) -> None:
@@ -239,7 +241,9 @@ class AcademicTopicRelation(models.Model):
         raise ValidationError(_WRITE_REQUIRED)
 
     def __str__(self) -> str:
-        return f"AcademicTopicRelation({self.relation_kind}, {self.status}, id={self.pk})"
+        return (
+            f"AcademicTopicRelation({self.relation_kind}, {self.status}, id={self.pk})"
+        )
 
 
 class ArchiveItemTopicAssociation(models.Model):
@@ -406,7 +410,9 @@ class AcademicIndexDecisionEvent(models.Model):
         if self.specification_sha256:
             if not re.fullmatch(r"[0-9a-f]{64}", self.specification_sha256):
                 raise ValidationError(
-                    {"specification_sha256": "specification_sha256 must be 64 lowercase hex characters."}
+                    {
+                        "specification_sha256": "specification_sha256 must be 64 lowercase hex characters."
+                    }
                 )
         if self.action == self.Action.IMPORT and not self.specification_sha256:
             raise ValidationError(

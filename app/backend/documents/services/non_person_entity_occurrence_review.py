@@ -54,6 +54,7 @@ different entity conflicts. Reassign and remove are refused.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import EllipsisType
 
 from django.db import IntegrityError, transaction
 from django.db.models import Case, IntegerField, Prefetch, Value, When
@@ -72,6 +73,7 @@ from documents.models import (
 )
 from documents.services.non_person_entity_occurrences import (
     SURFACE_V1,
+    AuthoritativeTextContext,
     SurfaceOccurrence,
     authoritative_displayed_text,
     authoritative_text_context_for_item,
@@ -118,7 +120,7 @@ _OPEN_STATUSES = (
     NonPersonEntityOccurrenceCandidate.Status.NEEDS_RESEARCH,
 )
 
-_STATUS_LABELS = {
+_STATUS_LABELS: dict[str, str] = {
     NonPersonEntityOccurrenceCandidate.Status.PENDING: "ממתין לבדיקה",
     NonPersonEntityOccurrenceCandidate.Status.NEEDS_RESEARCH: "נדרש בירור",
     NonPersonEntityOccurrenceCandidate.Status.APPROVED: "מאושר",
@@ -126,12 +128,12 @@ _STATUS_LABELS = {
     NonPersonEntityOccurrenceCandidate.Status.REMOVED: "הוסר",
 }
 
-_TEXT_KIND_LABELS = {
+_TEXT_KIND_LABELS: dict[str, str] = {
     ArchiveItemEntityOccurrence.TextKind.MANUAL_TEXT: "טקסט ידני",
     ArchiveItemEntityOccurrence.TextKind.OCR_TRANSCRIPTION: "תעתיק",
 }
 
-_MATCH_METHOD_LABELS = {
+_MATCH_METHOD_LABELS: dict[str, str] = {
     NonPersonEntityOccurrenceCandidateMatch.Method.CANONICAL_NAME: "שם קנוני",
     NonPersonEntityOccurrenceCandidateMatch.Method.DISPLAY_NAME: "שם תצוגה",
     NonPersonEntityOccurrenceCandidateMatch.Method.ALIAS: "שם חלופי",
@@ -671,7 +673,7 @@ def _candidate_for_display(candidate_id: int) -> NonPersonEntityOccurrenceCandid
 def _source_states_for_candidates(
     candidates: list[NonPersonEntityOccurrenceCandidate],
 ) -> dict[int, _SourceState]:
-    contexts = {}
+    contexts: dict[int, AuthoritativeTextContext] = {}
     states: dict[int, _SourceState] = {}
     for candidate in candidates:
         item = candidate.proposal.archive_item
@@ -686,7 +688,10 @@ def _source_states_for_candidates(
     return states
 
 
-def _text_from_context(proposal, context) -> str | None:
+def _text_from_context(
+    proposal: NonPersonEntityOccurrenceProposal,
+    context: AuthoritativeTextContext,
+) -> str | None:
     if context.archive_item_id != proposal.archive_item_id:
         return None
     return context.texts.get(proposal.text_kind)
@@ -695,7 +700,7 @@ def _text_from_context(proposal, context) -> str | None:
 def _assess_proposal_source(
     proposal: NonPersonEntityOccurrenceProposal,
     *,
-    text: str | None | object = ...,
+    text: str | None | EllipsisType = ...,
 ) -> _SourceState:
     """Compare one proposal with the current authoritative text.
 

@@ -717,7 +717,7 @@ class PhotoPublicGalleryTests(TestCase):
             facts = re.search(
                 r'<div class="archive-detail-photo-facts">\s*'
                 r'((?:<div class="archive-detail-meta-row">.*?</div>\s*)*)'
-                r'</div>',
+                r"</div>",
                 html,
                 flags=re.DOTALL,
             )

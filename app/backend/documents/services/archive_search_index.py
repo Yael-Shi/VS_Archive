@@ -216,7 +216,7 @@ def _photo_contents_for_search(archive_item: ArchiveItem) -> list[PhotoContent]:
     return [photo for photo in rows if photo_is_archive_renderable(photo)]
 
 
-_FAMILY_NAME_ROLE_ORDER = {
+_FAMILY_NAME_ROLE_ORDER: dict[str, int] = {
     PersonFamilyName.Role.PREVIOUS_FAMILY: 0,
     PersonFamilyName.Role.ACQUIRED_FAMILY: 1,
 }

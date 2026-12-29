@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
+from typing import Sequence, TypedDict
 from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase, TestCase
@@ -23,6 +24,7 @@ from documents.models import (
 from documents.services.archive_items import create_ocr_document
 from documents.services.gemini_engine import (
     GEMINI_OCR_PAGE_MAX_PROVIDER_CALLS,
+    GeminiTranscriptionContract,
     gemini_transcription_contract,
 )
 from documents.services.gemini_hebrew_printed_crop_recovery import (
@@ -67,6 +69,24 @@ _MIXED_FALLBACK_LANGUAGES = (
     Document.Language.FRENCH,
     Document.Language.HEBREW,
 )
+
+
+class _GeminiAttemptIdentitySharedKwargs(TypedDict):
+    pages: Sequence[PageImage]
+    language_hint: str | None
+    text_input_type: str | None
+    handwriting_type: str | None
+    engine_key: str
+    prompt_variant: str
+    contract: GeminiTranscriptionContract
+    min_text_length: int
+    double_pass: bool
+    consistency_min_ratio: float
+    temperature: float
+    top_k: int
+    top_p: float
+    max_output_tokens: int | None
+    max_output_tokens_hard_cap: int
 
 
 def _provider_response(*, text: str, finish_reason: str) -> SimpleNamespace:
@@ -501,7 +521,7 @@ class FrenchMixedCheckpointIdentityTests(TestCase):
             language_hint=Document.Language.FRENCH,
             temperature=0.0,
         )
-        shared = {
+        shared: _GeminiAttemptIdentitySharedKwargs = {
             "pages": pages,
             "language_hint": Document.Language.FRENCH,
             "text_input_type": Document.TextInputType.MIXED,
@@ -620,7 +640,7 @@ class FrenchMixedCheckpointIdentityTests(TestCase):
             language_hint=Document.Language.HEBREW,
             temperature=0.0,
         )
-        shared = {
+        shared: _GeminiAttemptIdentitySharedKwargs = {
             "pages": pages,
             "language_hint": Document.Language.HEBREW,
             "text_input_type": Document.TextInputType.MIXED,

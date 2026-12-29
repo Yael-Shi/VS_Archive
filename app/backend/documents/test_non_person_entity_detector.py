@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from io import StringIO
+from typing import TypedDict
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -34,6 +36,7 @@ from documents.services.archive_item_presentation import (
 from documents.services.archive_items import create_manual_text_archive_item
 from documents.services import non_person_entity_detector as detector
 from documents.services.non_person_entity_detector import (
+    DetectionReason,
     NonPersonEntityCorpusRun,
     _AcceptedHit,
     _accepted_surface_slices,
@@ -405,12 +408,15 @@ class DetectorTokenBoundaryTests(TestCase):
         detect_non_person_entities_for_item(item, apply=True)
 
         located = locate_surface_occurrences(body, "בון")
-        self.assertEqual([found.ordinal for found in located.occurrences], [1, 2])
-        self.assertEqual(body[located.occurrences[0].start - 1], "ל")
+        occurrences = located.occurrences
+        if occurrences is None:
+            self.fail("locator did not recover original slices for mixed בון hits")
+        self.assertEqual([found.ordinal for found in occurrences], [1, 2])
+        self.assertEqual(body[occurrences[0].start - 1], "ל")
         proposal = NonPersonEntityOccurrenceProposal.objects.get()
         self.assertEqual(proposal.occurrence_ordinal, 2)
         self.assertEqual(proposal.matched_text, "בון")
-        self.assertEqual(proposal.matched_text, located.occurrences[1].matched_text)
+        self.assertEqual(proposal.matched_text, occurrences[1].matched_text)
 
     def test_mixed_hits_keep_gaps_in_locator_ordinals(self):
         body = "בון ואז לבון ואז בון"
@@ -445,7 +451,10 @@ class DetectorTokenBoundaryTests(TestCase):
         self.assertEqual(occurrence.matched_text, "בון")
         self.assertTrue(occurrence_is_currently_valid(occurrence))
         located = locate_surface_occurrences(body, "בון")
-        standalone = located.occurrences[1]
+        occurrences = located.occurrences
+        if occurrences is None:
+            self.fail("locator did not recover original slices for mixed בון hits")
+        standalone = occurrences[1]
         self.assertEqual(standalone.ordinal, 2)
         self.assertEqual(occurrence.matched_text, standalone.matched_text)
         self.assertEqual(body[standalone.start - 1], " ")
@@ -2078,9 +2087,16 @@ class OverlapSuppressionTests(TestCase):
         self.assertEqual(report.new_proposals, 1)
 
 
+class _AcceptedHitSharedKwargs(TypedDict):
+    matched_text: str
+    original_start: int
+    original_end: int
+    reasons_by_entity: Mapping[int, tuple[DetectionReason, ...]]
+
+
 class EqualOriginalSpanTests(SimpleTestCase):
     def test_equal_original_endpoints_suppress_neither_hit(self):
-        shared = {
+        shared: _AcceptedHitSharedKwargs = {
             "matched_text": "a",
             "original_start": 0,
             "original_end": 1,
@@ -2109,7 +2125,7 @@ class EqualOriginalSpanTests(SimpleTestCase):
         )
 
     def test_recording_loop_records_both_equal_original_span_hits(self):
-        shared = {
+        shared: _AcceptedHitSharedKwargs = {
             "matched_text": "a",
             "original_start": 0,
             "original_end": 1,
@@ -2129,7 +2145,7 @@ class EqualOriginalSpanTests(SimpleTestCase):
             normalized_end=4,
             **shared,
         )
-        item = object()
+        item = ArchiveItem()
         ledger = detector._Ledger(proposals={}, candidates={}, matches=set())
         counts = detector._Counts()
         with patch(

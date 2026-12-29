@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import Never
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
@@ -115,7 +116,7 @@ class HoverGeometryRepairResult:
     outcome: str
 
 
-def _raise(code: str, message: str) -> None:
+def _raise(code: str, message: str) -> Never:
     raise HoverGeometryRepairError(code, message)
 
 
@@ -225,7 +226,7 @@ def _page_inputs_from_stored_xml(
 def _line_identity(
     *,
     page_index: int,
-    line: TranskribusSnapshotLine | object,
+    line: TranskribusSnapshotLine,
 ) -> tuple[object, ...]:
     return (
         page_index,
@@ -295,7 +296,9 @@ def _require_fresh_pair(
     source = source_binding.text_result
     hebrew = hebrew_binding.text_result
     if source.document_id != hebrew.document_id:
-        _raise("TEXT_RESULT_DOCUMENT_MISMATCH", "Bound text results differ by document.")
+        _raise(
+            "TEXT_RESULT_DOCUMENT_MISMATCH", "Bound text results differ by document."
+        )
     if source.result_type != DocumentTextResult.ResultType.SOURCE_TEXT:
         _raise("TARGET_NOT_SOURCE_TEXT", "SNAPSHOT_SOURCE binding is not SOURCE_TEXT.")
     if hebrew.result_type != DocumentTextResult.ResultType.HEBREW_TEXT:
@@ -494,7 +497,10 @@ def plan_hover_geometry_repair(
             f"Snapshot id={snapshot.pk} has no SOURCE_TEXT and HEBREW_TEXT bindings.",
         )
     replacement_bindings = _bindings_for_snapshot(replacement.pk)
-    if source_role not in replacement_bindings or hebrew_role not in replacement_bindings:
+    if (
+        source_role not in replacement_bindings
+        or hebrew_role not in replacement_bindings
+    ):
         _raise(
             "BINDING_MISSING",
             f"Snapshot id={snapshot.pk} is not bound, and its v2 replacement is not bound.",
@@ -641,7 +647,10 @@ def _recheck_locked_rows(
         _raise("BINDING_TARGET_CHANGED", "Hebrew binding no longer matches its row.")
     source_role = TranskribusTextResultBinding.BindingRole.SNAPSHOT_SOURCE
     hebrew_role = TranskribusTextResultBinding.BindingRole.HEBREW_MIRROR
-    if source_binding.binding_role != source_role or hebrew_binding.binding_role != hebrew_role:
+    if (
+        source_binding.binding_role != source_role
+        or hebrew_binding.binding_role != hebrew_role
+    ):
         _raise(
             "BINDING_ROLE_MISMATCH",
             "Binding roles are no longer SNAPSHOT_SOURCE and HEBREW_MIRROR.",
@@ -660,9 +669,15 @@ def _recheck_locked_rows(
     if (hebrew_binding.bound_text_sha256 or "") != plan.hebrew_text_sha256:
         _raise("BINDING_HASH_MISMATCH", "Hebrew bound_text_sha256 no longer matches.")
     if not is_binding_structurally_fresh(source, binding=source_binding):
-        _raise("SOURCE_BINDING_STALE", "SOURCE_TEXT binding is no longer structurally fresh.")
+        _raise(
+            "SOURCE_BINDING_STALE",
+            "SOURCE_TEXT binding is no longer structurally fresh.",
+        )
     if not is_binding_structurally_fresh(hebrew, binding=hebrew_binding):
-        _raise("HEBREW_BINDING_STALE", "HEBREW_TEXT binding is no longer structurally fresh.")
+        _raise(
+            "HEBREW_BINDING_STALE",
+            "HEBREW_TEXT binding is no longer structurally fresh.",
+        )
     displayed = resolve_displayed_transcription_result(document)
     if displayed is None or displayed.pk != hebrew.pk:
         _raise(
@@ -737,7 +752,10 @@ def apply_hover_geometry_repair(
             "CANONICAL_HASH_MISMATCH",
             "Stored replacement canonical SHA does not match the plan.",
         )
-    if compute_sha256_hex(replacement.canonical_text or "") != plan.canonical_text_sha256:
+    if (
+        compute_sha256_hex(replacement.canonical_text or "")
+        != plan.canonical_text_sha256
+    ):
         _raise(
             "CANONICAL_HASH_MISMATCH",
             "Stored replacement canonical text does not match its SHA-256.",

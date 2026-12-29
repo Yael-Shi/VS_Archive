@@ -245,16 +245,20 @@ class ApplyTests(TestCase):
         created["approve"].refresh_from_db()
         created["merge"].refresh_from_db()
         created["survivor_decision"].refresh_from_db()
-        self.assertEqual(
-            effective_entity_for_decision(created["approve"]).pk, SURVIVOR_ENTITY_ID
-        )
-        self.assertEqual(
-            effective_entity_for_decision(created["merge"]).pk, SURVIVOR_ENTITY_ID
-        )
-        self.assertEqual(
-            effective_entity_for_decision(created["survivor_decision"]).pk,
-            SURVIVOR_ENTITY_ID,
-        )
+        approve_entity = effective_entity_for_decision(created["approve"])
+        merge_entity = effective_entity_for_decision(created["merge"])
+        survivor_entity = effective_entity_for_decision(created["survivor_decision"])
+        if approve_entity is None:
+            self.fail("Expected the approve decision to resolve to an effective entity")
+        if merge_entity is None:
+            self.fail("Expected the merge decision to resolve to an effective entity")
+        if survivor_entity is None:
+            self.fail(
+                "Expected the survivor decision to resolve to an effective entity"
+            )
+        self.assertEqual(approve_entity.pk, SURVIVOR_ENTITY_ID)
+        self.assertEqual(merge_entity.pk, SURVIVOR_ENTITY_ID)
+        self.assertEqual(survivor_entity.pk, SURVIVOR_ENTITY_ID)
         self.assertFalse(
             NonPersonEntityCorrection.objects.filter(
                 decision_id=SURVIVOR_DECISION_ID
@@ -579,7 +583,12 @@ class DriftTests(TestCase):
 
         self.assertEqual(assessment.status, "blocked")
         self.assertIn("final_canonical mismatch EC0414", assessment.reasons)
-        decision.result_entity.refresh_from_db()
+        result_entity = decision.result_entity
+        if result_entity is None:
+            self.fail(
+                "Expected the historical approve decision to keep its result entity"
+            )
+        result_entity.refresh_from_db()
         self.assertEqual(decision.result_entity_id, RETIRED_ENTITY_ID)
 
 

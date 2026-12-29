@@ -202,8 +202,7 @@ class Command(BaseCommand):
             f"{page.negative_or_outside_coordinates}"
         )
         self.stdout.write(
-            "  Polygons normalized into bounds: "
-            f"{page.polygons_normalized_into_bounds}"
+            f"  Polygons normalized into bounds: {page.polygons_normalized_into_bounds}"
         )
         self.stdout.write(
             "  Polygons rejected for coordinate excursion: "

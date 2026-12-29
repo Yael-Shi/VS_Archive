@@ -458,7 +458,9 @@ def _load_state(plans: tuple[CandidatePlan, ...]) -> _LoadedState:
     }
     corrections = {
         row.decision_id: row
-        for row in NonPersonEntityCorrection.objects.filter(decision_id__in=decision_ids)
+        for row in NonPersonEntityCorrection.objects.filter(
+            decision_id__in=decision_ids
+        )
     }
     return _LoadedState(
         decisions=decisions,
@@ -693,9 +695,9 @@ def _length_blockers(plan: CandidatePlan) -> list[str]:
         "merge_target_candidate_id": plan.merge_target_candidate_id,
         "candidate_id": plan.candidate_id,
     }
-    for field, limit in limits.items():
-        if limit is not None and len(values[field]) > limit:
-            blocked.append(f"{field} exceeds max length")
+    for field_name, limit in limits.items():
+        if limit is not None and len(values[field_name]) > limit:
+            blocked.append(f"{field_name} exceeds max length")
     if plan.entity is not None:
         entity_values = {
             "canonical_name": plan.entity.canonical_name,
@@ -703,10 +705,10 @@ def _length_blockers(plan: CandidatePlan) -> list[str]:
             "entity_type": plan.entity.entity_type,
             "entity_subtype": plan.entity.entity_subtype,
         }
-        for field, value in entity_values.items():
-            limit = _max_length(NonPersonEntity, field)
+        for field_name, value in entity_values.items():
+            limit = _max_length(NonPersonEntity, field_name)
             if limit is not None and len(value) > limit:
-                blocked.append(f"{field} exceeds max length")
+                blocked.append(f"{field_name} exceeds max length")
     for alias in plan.aliases:
         limit = _max_length(NonPersonEntityAlias, "name")
         if limit is not None and len(alias.alias_name) > limit:

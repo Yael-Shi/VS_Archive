@@ -77,7 +77,9 @@ def _pin(
     )
 
 
-def _retire(retired: NonPersonEntity, survivor: NonPersonEntity, candidate_id: str) -> None:
+def _retire(
+    retired: NonPersonEntity, survivor: NonPersonEntity, candidate_id: str
+) -> None:
     decision = ReviewedNonPersonEntityDecision.objects.create(
         source="directory-test",
         candidate_id=candidate_id,
@@ -137,12 +139,20 @@ class DirectoryOrderAndAlphabetTests(TestCase):
         )
         self.assertLess(first.pk, second.pk)
         self.assertEqual(
-            [row.entity_id for row in resp.context["registry_rows"] if row.name == "חיפה"],
+            [
+                row.entity_id
+                for row in resp.context["registry_rows"]
+                if row.name == "חיפה"
+            ],
             [first.pk, second.pk],
         )
         self.assertLess(aleph.pk, spaced.pk)
         self.assertEqual(
-            [row.entity_id for row in resp.context["registry_rows"] if row.name == "אלף"],
+            [
+                row.entity_id
+                for row in resp.context["registry_rows"]
+                if row.name == "אלף"
+            ],
             [aleph.pk, spaced.pk],
         )
         aleph_groups = [
@@ -192,7 +202,9 @@ class DirectoryOrderAndAlphabetTests(TestCase):
         resp = _index(self.client, entity_type="PLACE")
         nav = dict(resp.context["entity_alphabet_nav"])
 
-        self.assertEqual(resp.context["total_count"], ARCHIVE_PUBLIC_LIST_DEFAULT_PER_PAGE + 1)
+        self.assertEqual(
+            resp.context["total_count"], ARCHIVE_PUBLIC_LIST_DEFAULT_PER_PAGE + 1
+        )
         self.assertEqual(nav["א"], "#entity-letter-א")
         self.assertIn("page=2", nav["ת"])
         self.assertIn("entity_type=PLACE", nav["ת"])
@@ -226,9 +238,7 @@ class DirectoryOrderAndAlphabetTests(TestCase):
         groups = resp.context["entity_letter_groups"]
         nav = dict(resp.context["entity_alphabet_nav"])
         section_ids = [
-            match
-            for match in html.split('id="')
-            if match.startswith("entity-letter-")
+            match for match in html.split('id="') if match.startswith("entity-letter-")
         ]
         section_ids = [item.split('"', 1)[0] for item in section_ids]
 
@@ -267,7 +277,9 @@ class DirectoryFilterTests(TestCase):
         invalid = _index(self.client, entity_type="NOT_A_TYPE")
         subtype = _index(self.client, entity_type="PLACE", entity_subtype="SCHOOL")
 
-        self.assertEqual([row.entity_id for row in filtered.context["registry_rows"]], [org.pk])
+        self.assertEqual(
+            [row.entity_id for row in filtered.context["registry_rows"]], [org.pk]
+        )
         self.assertContains(filtered, "ארגון")
         self.assertContains(filtered, 'value="ORGANIZATION" selected')
         self.assertEqual(invalid.status_code, 200)
@@ -332,7 +344,9 @@ class DirectoryCountTests(TestCase):
             row for row in resp.context["registry_rows"] if row.entity_id == active.pk
         )
 
-        self.assertNotIn(retired.pk, [row.entity_id for row in resp.context["registry_rows"]])
+        self.assertNotIn(
+            retired.pk, [row.entity_id for row in resp.context["registry_rows"]]
+        )
         self.assertEqual(active_row.association_count, 0)
         self.assertEqual(active_row.association_summary, "0")
         self.assertEqual(survivor_row.association_count, 0)
@@ -367,7 +381,9 @@ class DirectoryCountTests(TestCase):
         self.assertNotContains(detail, "פריט על הקודם")
         self.assertIn(non_person_public_page_url(survivor.pk), card_hrefs)
         self.assertNotIn(non_person_public_page_url(retired.pk), card_hrefs)
-        self.assertEqual(predecessor_item.entity_occurrences.get().entity_id, retired.pk)
+        self.assertEqual(
+            predecessor_item.entity_occurrences.get().entity_id, retired.pk
+        )
 
     def test_counts_are_distinct_authorized_valid_items(self):
         entity = _entity(canonical_name="ספירה", display_name="ספירה")
@@ -410,7 +426,9 @@ class DirectoryCountTests(TestCase):
         _pin(other_item, other, "אחרת בטקסט")
 
         resp = _index(self.client)
-        row = next(row for row in resp.context["registry_rows"] if row.entity_id == entity.pk)
+        row = next(
+            row for row in resp.context["registry_rows"] if row.entity_id == entity.pk
+        )
 
         self.assertEqual(row.association_count, 1)
         self.assertEqual(row.association_summary, "1 טקסט")
