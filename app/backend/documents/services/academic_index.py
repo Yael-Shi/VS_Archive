@@ -20,6 +20,7 @@ authority. Direct SQL can still write rows and is not intercepted.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import overload
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -172,6 +173,7 @@ def create_topic(
             existing.save()
             if not is_public_candidate and not operation_key:
                 return AcademicIndexWrite(event=None, created=True)
+        before: dict | None
         if is_public_candidate and not existing.is_public_candidate:
             _require_approval_action(action)
             before = {"is_public_candidate": False}
@@ -394,19 +396,22 @@ def approve_broader_relation(
             narrower=narrower,
             broader=broader,
         ).first()
-        already = (
-            existing is not None
+        approved_existing = (
+            existing
+            if existing is not None
             and existing.status == AcademicTopicRelation.Status.APPROVED
+            else None
         )
-        if already and not operation_key:
+        already = approved_existing is not None
+        if approved_existing is not None and not operation_key:
             return AcademicIndexWrite(
                 event=_latest_event(
                     AcademicIndexDecisionEvent.TargetKind.TOPIC_RELATION,
-                    existing.pk,
+                    approved_existing.pk,
                 ),
                 created=False,
             )
-        if not already:
+        if approved_existing is None:
             _assert_broader_allowed(
                 narrower_id=narrower.pk,
                 broader_id=broader.pk,
@@ -426,7 +431,7 @@ def approve_broader_relation(
                 row.status = AcademicTopicRelation.Status.APPROVED
                 row.save()
         else:
-            row = existing
+            row = approved_existing
             before = _relation_state(row)
         event = _append_event(
             action=action,
@@ -491,19 +496,22 @@ def approve_related_relation(
             topic_low=low,
             topic_high=high,
         ).first()
-        already = (
-            existing is not None
+        approved_existing = (
+            existing
+            if existing is not None
             and existing.status == AcademicTopicRelation.Status.APPROVED
+            else None
         )
-        if already and not operation_key:
+        already = approved_existing is not None
+        if approved_existing is not None and not operation_key:
             return AcademicIndexWrite(
                 event=_latest_event(
                     AcademicIndexDecisionEvent.TargetKind.TOPIC_RELATION,
-                    existing.pk,
+                    approved_existing.pk,
                 ),
                 created=False,
             )
-        if not already:
+        if approved_existing is None:
             _assert_related_allowed(low.pk, high.pk)
             before = _relation_state(existing) if existing is not None else None
             if existing is None:
@@ -519,7 +527,7 @@ def approve_related_relation(
                 row.status = AcademicTopicRelation.Status.APPROVED
                 row.save()
         else:
-            row = existing
+            row = approved_existing
             before = _relation_state(row)
         event = _append_event(
             action=action,
@@ -649,16 +657,19 @@ def approve_item_topic(
             .filter(archive_item=archive_item, topic=topic)
             .first()
         )
-        already = (
-            existing is not None
+        matching_existing = (
+            existing
+            if existing is not None
             and existing.status == ArchiveItemTopicAssociation.Status.APPROVED
             and existing.relevance == relevance
+            else None
         )
-        if already and not operation_key:
+        already = matching_existing is not None
+        if matching_existing is not None and not operation_key:
             return AcademicIndexWrite(
                 event=_latest_event(
                     AcademicIndexDecisionEvent.TargetKind.ITEM_ASSOCIATION,
-                    existing.pk,
+                    matching_existing.pk,
                 ),
                 created=False,
             )
@@ -670,7 +681,7 @@ def approve_item_topic(
             and existing.relevance != relevance
         ):
             event_action = AcademicIndexDecisionEvent.Action.SUPERSEDE
-        if not already:
+        if matching_existing is None:
             if existing is None:
                 row = ArchiveItemTopicAssociation(
                     archive_item=archive_item,
@@ -685,7 +696,7 @@ def approve_item_topic(
                 row.status = ArchiveItemTopicAssociation.Status.APPROVED
                 row.save()
         else:
-            row = existing
+            row = matching_existing
         event = _append_event(
             action=event_action,
             target_kind=AcademicIndexDecisionEvent.TargetKind.ITEM_ASSOCIATION,
@@ -1077,6 +1088,18 @@ def _topic_state(topic: AcademicTopic) -> dict:
     }
 
 
+@overload
+def _relation_state(relation: AcademicTopicRelation) -> dict: ...
+
+
+@overload
+def _relation_state(relation: None) -> None: ...
+
+
+@overload
+def _relation_state(relation: AcademicTopicRelation | None) -> dict | None: ...
+
+
 def _relation_state(relation: AcademicTopicRelation | None) -> dict | None:
     if relation is None:
         return None
@@ -1089,6 +1112,20 @@ def _relation_state(relation: AcademicTopicRelation | None) -> dict | None:
         "topic_low_id": relation.topic_low_id,
         "topic_high_id": relation.topic_high_id,
     }
+
+
+@overload
+def _association_state(association: ArchiveItemTopicAssociation) -> dict: ...
+
+
+@overload
+def _association_state(association: None) -> None: ...
+
+
+@overload
+def _association_state(
+    association: ArchiveItemTopicAssociation | None,
+) -> dict | None: ...
 
 
 def _association_state(association: ArchiveItemTopicAssociation | None) -> dict | None:
