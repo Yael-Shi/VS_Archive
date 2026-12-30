@@ -1,5 +1,11 @@
 # VS-Archive Decision Log
 
+## Balanced columns in public directories (2026-12-29)
+
+**Decision:** `/archive/people/` and `/archive/entities/` flow the current page continuously through the shared two-column layout. Letter groups may continue from the right column into the left column, and the heading is not repeated.
+
+**Current behavior:** This is a CSS-only change to the shared layout. `.archive-people-index-columns` uses `column-fill: balance`. Letter groups and their lists may fragment (`break-inside: auto`), and individual rows stay intact (`break-inside: avoid`). `break-after: avoid` on the heading and `break-before: avoid` on its list keep the heading with its first row. Each group keeps its single list. The breakpoint and the one-column mobile layout are unchanged.
+
 ## Author edit person-link customizable select (2026-12-28)
 
 **Decision:** The staff Author edit person-link control stays a native `<select id="author_person_id">`. Where the browser supports customizable selects, CSS opts that control into `appearance: base-select` so the opened picker matches the field width and long option text, including aliases, wraps.

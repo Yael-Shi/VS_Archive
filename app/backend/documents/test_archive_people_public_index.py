@@ -608,6 +608,11 @@ class PeoplePublicIndexPaginationTests(TestCase):
         self.assertEqual(_row_hrefs(clamped), _row_hrefs(page2))
 
 
+def _css_rule(css: str, selector: str) -> str:
+    start = css.index(f"\n{selector} {{")
+    return css[start : css.index("}", start)]
+
+
 class PeoplePublicIndexLayoutTests(TestCase):
     def test_css_defines_two_column_letter_masonry_without_person_cards(self):
         css = (
@@ -622,7 +627,9 @@ class PeoplePublicIndexLayoutTests(TestCase):
             ".archive-people-index-columns {\n    column-count: 2;",
             css,
         )
-        self.assertIn("break-inside: avoid;", css)
+        self.assertIn(
+            "break-inside: avoid;", _css_rule(css, ".archive-people-index-row")
+        )
         name_start = css.index(".archive-people-index-name {")
         name_rule = css[name_start : css.index("}", name_start)]
         self.assertNotIn("aspect-ratio", name_rule)
@@ -637,6 +644,23 @@ class PeoplePublicIndexLayoutTests(TestCase):
             ".archive-people-index-columns {\n    column-count: 3;",
             css,
         )
+
+    def test_css_balances_columns_and_lets_letter_groups_fragment(self):
+        css = (
+            Path(__file__).resolve().parents[1] / "public/static/public/app.css"
+        ).read_text(encoding="utf-8")
+        columns = _css_rule(css, ".archive-people-index-columns")
+        letter = _css_rule(css, ".archive-people-index-letter")
+        title = _css_rule(css, ".archive-people-index-letter-title")
+        letter_list = _css_rule(css, ".archive-people-index-list")
+
+        self.assertIn("column-fill: balance;", columns)
+        self.assertIn("break-inside: auto;", letter)
+        self.assertNotIn("break-inside: avoid;", letter)
+        self.assertIn("break-inside: auto;", letter_list)
+        self.assertNotIn("break-inside: avoid;", letter_list)
+        self.assertIn("break-after: avoid;", title)
+        self.assertIn("break-before: avoid;", letter_list)
 
     def test_people_index_rows_are_compact_linked_rows(self):
         person = Person.objects.create(name="Compact Tile Person")
