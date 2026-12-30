@@ -493,6 +493,10 @@ class DirectoryNavigationTests(TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn("archive-people-index-columns", html)
+        self.assertIn('class="archive-people-index-letter"', html)
+        self.assertIn('class="archive-people-index-letter-title"', html)
+        self.assertIn('class="archive-people-index-list"', html)
+        self.assertIn('class="archive-people-index-row"', html)
         self.assertIn("archive-people-index-alphabet", html)
         self.assertIn("archive-entity-index-name", html)
         self.assertIn("מקום", html)

@@ -3638,16 +3638,17 @@ pre {
 .archive-people-index-columns {
   column-count: 1;
   column-gap: 52px;
+  column-fill: balance;
 }
 
 .archive-people-index-letter {
-  break-inside: avoid;
-  page-break-inside: avoid;
+  break-inside: auto;
   margin: 0 0 var(--space-5);
   scroll-margin-top: var(--space-4);
 }
 
 .archive-people-index-letter-title {
+  break-after: avoid;
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
   font-size: var(--font-xl);
@@ -3657,6 +3658,8 @@ pre {
 }
 
 .archive-people-index-list {
+  break-inside: auto;
+  break-before: avoid;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -3664,6 +3667,7 @@ pre {
 
 .archive-people-index-row {
   display: flex;
+  break-inside: avoid;
   min-width: 0;
   margin: 0;
   padding: 0;
